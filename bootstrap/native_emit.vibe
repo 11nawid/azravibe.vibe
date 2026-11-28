@@ -284,6 +284,10 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
             set off to 0
             if jump_map has key tk:
                 set off to key tk of jump_map
+            if target_bc greater_than bi:
+                set off to length of native + 5
+            if off greater_than length of native:
+                set off to length of native
             set target_rva to 4096 + off
             if op equals "jf":
                 emit_byte with native, 88

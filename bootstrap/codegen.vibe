@@ -1,5 +1,6 @@
 use "pe.vibe"
 use "native_emit.vibe"
+use "fold_strings.vibe"
 note: codegen.vibe — PE builders, written in Azra.
 
 use "pe.vibe"
@@ -154,23 +155,15 @@ define build_bytecode_exe with code:
                 set slot_rva to 8512 + vi * 8
                 set key nm of var_map to 5368709120 + slot_rva
     set buffer_va to 5368717648
-    set native0 to emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
-    set strbase to 4096 + length of native0
+    set tmp_map to empty map
+    set tmp_data to empty list
+    set folded0 to fold_strings with code, tmp_map, tmp_data, 0
+    set native0 to emit_native_bytecode with folded0, tmp_map, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
+    set strbase to 4096 + length of native0 + 16
     set strmap to empty map
-    for each ins in code:
-        set op to key "op" of ins
-        if op equals "push":
-            set v to key "arg" of ins
-            set js to to json v
-            if js starts with "\"":
-                set known to strmap has key v
-                if known equals false:
-                    set addr to 5368709120 + strbase + length of strdata + 16
-                    set key v of strmap to addr
-                    for each c in split v by "":
-                        set bc to key c of ascii_map
-                        emit_byte with strdata, bc
-    set native to emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
+    set strdata to empty list
+    set folded to fold_strings with code, strmap, strdata, strbase
+    set native to emit_native_bytecode with folded, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
     set data to empty list
     for each b in native:
         emit_byte with data, b

@@ -1,0 +1,63 @@
+note: fold_strings.vibe — folds literal string additions in bytecode.
+note: Written in Azra. Keeps native concat simple for literal say chains.
+
+use "pe.vibe"
+
+define emit_pending with pending, out, strmap, strdata, base:
+    for each s in pending:
+        set known to strmap has key s
+        if known equals false:
+            set addr to 5368709120 + base + length of strdata
+            set key s of strmap to addr
+            for each c in split s by "":
+                set bc to key c of ascii_map
+                emit_byte with strdata, bc
+        set ins to empty map
+        set key "op" of ins to "push"
+        set key "arg" of ins to s
+        add ins to out
+
+define fold_strings with code, strmap, strdata, base:
+    set out to empty list
+    set pending to empty list
+    set idxmap to empty map
+    set oi to 0
+    for each ins in code:
+        add 1 to oi
+        set op to key "op" of ins
+        if op equals "push":
+            set v to key "arg" of ins
+            set js to to json v
+            if js starts with "\"":
+                add v to pending
+                skip next
+        if op equals "add" and length of pending greater_than 1:
+            set b to last item of pending
+            remove item length of pending from pending
+            set a to last item of pending
+            remove item length of pending from pending
+            set joined to a + b
+            add joined to pending
+            skip next
+        emit_pending with pending, out, strmap, strdata, base
+        set pending to empty list
+        set oi_key to "i" + oi
+        set key oi_key of idxmap to length of out + 1
+        if op equals "jmp" or op equals "jf":
+            set old_target to key "arg" of ins
+            set old_key to "i" + old_target
+            if idxmap has key old_key:
+                set key "arg" of ins to key old_key of idxmap
+        add ins to out
+    emit_pending with pending, out, strmap, strdata, base
+    set final_index to length of code + 1
+    set final_key to "i" + final_index
+    set key final_key of idxmap to length of out + 1
+    for each ins in out:
+        set op to key "op" of ins
+        if op equals "jmp" or op equals "jf":
+            set old_target to key "arg" of ins
+            set old_key to "i" + old_target
+            if idxmap has key old_key:
+                set key "arg" of ins to key old_key of idxmap
+    give back out
