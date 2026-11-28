@@ -85,6 +85,10 @@ compiled to bytecode by the self-hosted compiler, then translated to x64
 machine code and emitted as a PE. The generated EXE prints
 `AZRA NATIVE BYTECODE` and exits 0.
 
+`codegen.vibe` now translates `jf`/`jmp` to native branches via a two-pass
+address map and implements comparisons, so conditionals compile to working
+native code (`bootstrap/tests/jumps.vibe`, `native jump test passed: 3 branches`).
+
 `protect.vibe` adds HMAC-SHA256 integrity + base64url obfuscation to bytecode
 bundles. See `SECURITY.md` for the honest limits.
 

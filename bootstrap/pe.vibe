@@ -194,6 +194,21 @@ define emit_rip_lea with code, prefix, modrm, target_rva:
     emit_byte with code, modrm
     emit_dword with code, disp
 
+define emit_near_jmp with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 5
+    set disp to target_rva - adj
+    emit_byte with code, 233
+    emit_dword with code, disp
+
+define emit_jz with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 6
+    set disp to target_rva - adj
+    emit_byte with code, 15
+    emit_byte with code, 132
+    emit_dword with code, disp
+
 define build_imports:
     set idata to empty list
     note: --- import descriptor ---

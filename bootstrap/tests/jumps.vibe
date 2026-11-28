@@ -1,0 +1,15 @@
+note: Verifies native jump and branch translation from Azra bytecode.
+use "../compiler.vibe"
+use "../codegen.vibe"
+
+set src to read file "bootstrap/tests/jump.vibe"
+set code to compile_source with src
+set pe to build_bytecode_exe with code
+assert equals length of pe, 1536
+set branches to 0
+repeat with i from 1 to length of code:
+    set op to key "op" of item i of code
+    if op equals "jf" or op equals "jmp":
+        add 1 to branches
+assert equals branches, 3
+say "native jump test passed:", branches, "branches"
