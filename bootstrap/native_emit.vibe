@@ -29,7 +29,7 @@ define emit_store_rax_addr with code, addr:
 
 define emit_load_rip_rax with code, target_rva:
     set here to 4096 + length of code
-    set adj to here + 6
+    set adj to here + 7
     set disp to target_rva - adj
     emit_byte with code, 72
     emit_byte with code, 139
@@ -38,7 +38,7 @@ define emit_load_rip_rax with code, target_rva:
 
 define emit_store_rip_rax with code, target_rva:
     set here to 4096 + length of code
-    set adj to here + 6
+    set adj to here + 7
     set disp to target_rva - adj
     emit_byte with code, 72
     emit_byte with code, 137
@@ -63,8 +63,9 @@ define collect_strings with code, strmap, strdata, base:
     give back strmap
 
 define emit_string_concat with code, scratch_va:
+    set scratch_rva to scratch_va - 5368709120
     emit_byte with code, 88
-    emit_store_rip_rax with code, 8512
+    emit_store_rip_rax with code, 8464
     emit_byte with code, 90
     emit_byte with code, 89
     emit_byte with code, 65
@@ -72,19 +73,17 @@ define emit_string_concat with code, scratch_va:
     emit_byte with code, 72
     emit_byte with code, 137
     emit_byte with code, 200
-    emit_store_rip_rax with code, 8520
-    emit_load_rip_rax with code, 8512
+    emit_store_rip_rax with code, 8472
+    emit_load_rip_rax with code, 8464
     emit_byte with code, 72
     emit_byte with code, 1
     emit_byte with code, 193
     emit_byte with code, 72
     emit_byte with code, 137
     emit_byte with code, 200
-    emit_store_rip_rax with code, 8528
-    emit_byte with code, 72
-    emit_byte with code, 191
-    emit_qword with code, scratch_va
-    emit_load_rip_rax with code, 8520
+    emit_store_rip_rax with code, 8480
+    emit_rip_lea with code, 72, 61, scratch_rva
+    emit_load_rip_rax with code, 8472
     emit_byte with code, 72
     emit_byte with code, 137
     emit_byte with code, 193
@@ -94,7 +93,7 @@ define emit_string_concat with code, scratch_va:
     emit_byte with code, 252
     emit_byte with code, 243
     emit_byte with code, 164
-    emit_load_rip_rax with code, 8512
+    emit_load_rip_rax with code, 8464
     emit_byte with code, 72
     emit_byte with code, 137
     emit_byte with code, 193
@@ -104,9 +103,9 @@ define emit_string_concat with code, scratch_va:
     emit_byte with code, 252
     emit_byte with code, 243
     emit_byte with code, 164
-    emit_movabs_rax with code, scratch_va
+    emit_rip_lea with code, 72, 5, scratch_rva
     emit_byte with code, 80
-    emit_load_rip_rax with code, 8528
+    emit_load_rip_rax with code, 8480
     emit_byte with code, 80
 
 define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_write, iat_exit:
@@ -139,7 +138,8 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                 if strmap has key v:
                     set addr to key v of strmap
                 set slen to length of v
-                emit_movabs_rax with native, addr
+                set str_rva to addr - 5368709120
+                emit_rip_lea with native, 72, 5, str_rva
                 emit_byte with native, 80
                 emit_movabs_rax with native, slen
                 emit_byte with native, 80
@@ -212,18 +212,40 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
             emit_byte with native, 192
             emit_byte with native, 80
         if op equals "add":
-            set concat_mode to false
+            set concat_mode to "none"
             if length of tstack greater_than 1:
                 set t2 to item length of tstack of tstack
                 remove item length of tstack from tstack
                 set t1 to item length of tstack of tstack
                 remove item length of tstack from tstack
                 if t1 equals "s" and t2 equals "s":
-                    set concat_mode to true
-            if concat_mode equals true:
+                    set concat_mode to "ss"
+                if t1 equals "s" and t2 equals "n":
+                    set concat_mode to "sn"
+                if t1 equals "n" and t2 equals "s":
+                    set concat_mode to "ns"
+            if concat_mode not_equals "none":
+                if concat_mode equals "sn":
+                    emit_byte with native, 88
+                    emit_int_to_str with native, 8560
+                    emit_byte with native, 80
+                    emit_byte with native, 81
+                if concat_mode equals "ns":
+                    emit_byte with native, 65
+                    emit_byte with native, 90
+                    emit_byte with native, 65
+                    emit_byte with native, 89
+                    emit_byte with native, 88
+                    emit_int_to_str with native, 8560
+                    emit_byte with native, 80
+                    emit_byte with native, 81
+                    emit_byte with native, 65
+                    emit_byte with native, 81
+                    emit_byte with native, 65
+                    emit_byte with native, 82
                 set sc_off to concat_count * 64
                 add 1 to concat_count
-                set sc_va to 5368717664 + sc_off
+                set sc_va to 5368718336 + sc_off
                 emit_string_concat with native, sc_va
                 add "s" to tstack
             otherwise:
@@ -278,16 +300,13 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
             set slot_rva to slot_va - 5368709120
             emit_load_rip_rax with native, slot_rva
             emit_byte with native, 80
+            add "n" to tstack
         if op equals "jmp" or op equals "jf":
             set target_bc to key "arg" of ins
             set tk to "__" + target_bc
-            set off to 0
+            set off to length of native + 5
             if jump_map has key tk:
                 set off to key tk of jump_map
-            if target_bc greater_than bi:
-                set off to length of native + 5
-            if off greater_than length of native:
-                set off to length of native
             set target_rva to 4096 + off
             if op equals "jf":
                 emit_byte with native, 88

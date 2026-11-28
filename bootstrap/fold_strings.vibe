@@ -43,12 +43,16 @@ define fold_strings with code, strmap, strdata, base:
         set pending to empty list
         set oi_key to "i" + oi
         set key oi_key of idxmap to length of out + 1
+        set new_ins to empty map
+        set key "op" of new_ins to op
+        if ins has key "arg":
+            set key "arg" of new_ins to key "arg" of ins
         if op equals "jmp" or op equals "jf":
-            set old_target to key "arg" of ins
+            set old_target to key "arg" of new_ins
             set old_key to "i" + old_target
             if idxmap has key old_key:
-                set key "arg" of ins to key old_key of idxmap
-        add ins to out
+                set key "arg" of new_ins to key old_key of idxmap
+        add new_ins to out
     emit_pending with pending, out, strmap, strdata, base
     set final_index to length of code + 1
     set final_key to "i" + final_index

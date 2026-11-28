@@ -152,9 +152,9 @@ define build_bytecode_exe with code:
             if known_var equals false:
                 add 1 to var_count
                 set vi to var_count - 1
-                set slot_rva to 8512 + vi * 8
+                set slot_rva to 8640 + vi * 8
                 set key nm of var_map to 5368709120 + slot_rva
-    set buffer_va to 5368717648
+    set buffer_va to 5368717608
     set tmp_map to empty map
     set tmp_data to empty list
     set folded0 to fold_strings with code, tmp_map, tmp_data, 0
@@ -171,7 +171,10 @@ define build_bytecode_exe with code:
     emit_qword with data, 0
     for each b in strdata:
         emit_byte with data, b
-    pad_to with data, 512
+    set text_raw to 512
+    while text_raw less_than length of data:
+        set text_raw to text_raw + 512
+    pad_to with data, text_raw
     set idata to build_imports
     set out to empty list
     emit_byte with out, 77
@@ -227,9 +230,9 @@ define build_bytecode_exe with code:
             emit_qword with out, 0
     set tname to 46, 116, 101, 120, 116, 0, 0, 0
     emit_ascii with out, tname
-    emit_dword with out, 512
+    emit_dword with out, text_raw
     emit_dword with out, 4096
-    emit_dword with out, 512
+    emit_dword with out, text_raw
     emit_dword with out, 512
     emit_dword with out, 0
     emit_dword with out, 0
@@ -238,10 +241,10 @@ define build_bytecode_exe with code:
     emit_dword with out, 3758096416
     set iname to 46, 105, 100, 97, 116, 97, 0, 0
     emit_ascii with out, iname
-    emit_dword with out, 512
+    emit_dword with out, 4096
     emit_dword with out, 8192
     emit_dword with out, 512
-    emit_dword with out, 1024
+    emit_dword with out, 512 + text_raw
     emit_dword with out, 0
     emit_dword with out, 0
     emit_word with out, 0

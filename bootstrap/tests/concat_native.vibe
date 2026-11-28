@@ -10,5 +10,5 @@ set adds to 0
 repeat with i from 1 to length of code:
     if key "op" of item i of code equals "add":
         add 1 to adds
-assert equals adds, 2
+assert equals adds, 4
 say "native concat test passed:", adds, "concat"

@@ -55,6 +55,33 @@ set key "w" of ascii_map to 119
 set key "x" of ascii_map to 120
 set key "y" of ascii_map to 121
 set key "z" of ascii_map to 122
+set key "0" of ascii_map to 48
+set key "1" of ascii_map to 49
+set key "2" of ascii_map to 50
+set key "3" of ascii_map to 51
+set key "4" of ascii_map to 52
+set key "5" of ascii_map to 53
+set key "6" of ascii_map to 54
+set key "7" of ascii_map to 55
+set key "8" of ascii_map to 56
+set key "9" of ascii_map to 57
+set key ":" of ascii_map to 58
+set key "." of ascii_map to 46
+set key "," of ascii_map to 44
+set key "-" of ascii_map to 45
+set key "_" of ascii_map to 95
+set key "/" of ascii_map to 47
+set key "!" of ascii_map to 33
+set key "(" of ascii_map to 40
+set key ")" of ascii_map to 41
+set key "[" of ascii_map to 91
+set key "]" of ascii_map to 93
+set key "|" of ascii_map to 124
+set key "=" of ascii_map to 61
+set key "+" of ascii_map to 43
+set key "*" of ascii_map to 42
+set key "%" of ascii_map to 37
+set key "\n" of ascii_map to 10
 
 define emit_byte with out, b:
     set v to b modulo 256
@@ -67,9 +94,12 @@ define emit_word with out, w:
     emit_byte with out, high
 
 define emit_dword with out, d:
-    set b0 to d modulo 256
+    set val to d
+    if val less_than 0:
+        set val to val + 4294967296
+    set b0 to val modulo 256
     emit_byte with out, b0
-    set d1 to d / 256
+    set d1 to val / 256
     set b1 to d1 modulo 256
     emit_byte with out, b1
     set d2 to d1 / 256
