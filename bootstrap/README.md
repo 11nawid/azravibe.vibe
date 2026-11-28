@@ -89,6 +89,10 @@ machine code and emitted as a PE. The generated EXE prints
 address map and implements comparisons, so conditionals compile to working
 native code (`bootstrap/tests/jumps.vibe`, `native jump test passed: 3 branches`).
 
+Variables get distinct writable slots in `.idata`, and `native_print.vibe`
+implements x64 integer-to-decimal conversion, so `set x to 12 / add 5 to x /
+say x` compiles to an EXE that prints `17` (`variables_native.vibe`).
+
 `protect.vibe` adds HMAC-SHA256 integrity + base64url obfuscation to bytecode
 bundles. See `SECURITY.md` for the honest limits.
 

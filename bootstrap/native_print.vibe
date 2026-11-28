@@ -1,0 +1,79 @@
+note: native_print.vibe — x64 integer-to-decimal and WriteFile helper.
+note: Emitted entirely from Azra source.
+
+use "pe.vibe"
+
+define emit_number_print with code, buffer_va, handle_slot, written_slot, iat_write:
+    emit_byte with code, 88
+    emit_byte with code, 72
+    emit_byte with code, 191
+    emit_qword with code, buffer_va + 32
+    emit_byte with code, 72
+    emit_byte with code, 185
+    emit_qword with code, 10
+    emit_byte with code, 72
+    emit_byte with code, 49
+    emit_byte with code, 210
+    emit_byte with code, 72
+    emit_byte with code, 133
+    emit_byte with code, 192
+    emit_byte with code, 121
+    emit_byte with code, 3
+    emit_byte with code, 72
+    emit_byte with code, 247
+    emit_byte with code, 216
+
+    set loop_start to length of code
+    emit_byte with code, 72
+    emit_byte with code, 49
+    emit_byte with code, 210
+    emit_byte with code, 72
+    emit_byte with code, 247
+    emit_byte with code, 241
+    emit_byte with code, 128
+    emit_byte with code, 194
+    emit_byte with code, 48
+    emit_byte with code, 136
+    emit_byte with code, 23
+    emit_byte with code, 72
+    emit_byte with code, 255
+    emit_byte with code, 207
+    emit_byte with code, 72
+    emit_byte with code, 133
+    emit_byte with code, 192
+    emit_byte with code, 117
+    set after_jnz to length of code + 1
+    set back to loop_start - after_jnz
+    if back less_than 0:
+        add 256 to back
+    emit_byte with code, back
+
+    emit_byte with code, 72
+    emit_byte with code, 184
+    emit_qword with code, buffer_va + 32
+    emit_byte with code, 72
+    emit_byte with code, 41
+    emit_byte with code, 248
+    emit_byte with code, 73
+    emit_byte with code, 137
+    emit_byte with code, 192
+    emit_byte with code, 72
+    emit_byte with code, 141
+    emit_byte with code, 87
+    emit_byte with code, 1
+    emit_load_rip_rax with code, handle_slot
+    emit_byte with code, 72
+    emit_byte with code, 137
+    emit_byte with code, 193
+    set written_va to written_slot + 5368709120
+    emit_movabs_r9 with code, written_va
+    emit_byte with code, 72
+    emit_byte with code, 199
+    emit_byte with code, 68
+    emit_byte with code, 36
+    emit_byte with code, 32
+    emit_byte with code, 0
+    emit_byte with code, 0
+    emit_byte with code, 0
+    emit_byte with code, 0
+    emit_rip_call with code, iat_write

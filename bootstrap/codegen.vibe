@@ -1,4 +1,5 @@
 use "pe.vibe"
+use "native_print.vibe"
 note: codegen.vibe — bytecode to x64 machine code, written in Azra.
 
 define build_native_code with msg_rva, written_rva, msglen:
@@ -192,7 +193,7 @@ define collect_strings with code, strmap, strdata, base:
                     note: placeholder replaced below
     give back strmap
 
-define emit_native_bytecode with code, strmap, jump_map, handle_slot, written_slot, iat_write, iat_exit:
+define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_write, iat_exit:
     set native to empty list
     emit_byte with native, 72
     emit_byte with native, 131
@@ -203,6 +204,7 @@ define emit_native_bytecode with code, strmap, jump_map, handle_slot, written_sl
     emit_rip_call with native, 8256
     emit_store_rip_rax with native, 8448
     set bi to 0
+    set last_push_string to false
     for each ins in code:
         add 1 to bi
         set mk to "__" + bi
@@ -211,7 +213,9 @@ define emit_native_bytecode with code, strmap, jump_map, handle_slot, written_sl
         if op equals "push":
             set v to key "arg" of ins
             set js to to json v
+            set last_push_string to false
             if js starts with "\"":
+                set last_push_string to true
                 set addr to 0
                 if strmap has key v:
                     set addr to key v of strmap
@@ -224,26 +228,30 @@ define emit_native_bytecode with code, strmap, jump_map, handle_slot, written_sl
                 emit_movabs_rax with native, v
                 emit_byte with native, 80
         if op equals "say":
-            emit_byte with native, 88
-            emit_byte with native, 90
-            emit_byte with native, 73
-            emit_byte with native, 137
-            emit_byte with native, 192
-            emit_load_rip_rax with native, 8448
-            emit_byte with native, 72
-            emit_byte with native, 137
-            emit_byte with native, 193
-            emit_rip_lea with native, 76, 13, 8456
-            emit_byte with native, 72
-            emit_byte with native, 199
-            emit_byte with native, 68
-            emit_byte with native, 36
-            emit_byte with native, 32
-            emit_byte with native, 0
-            emit_byte with native, 0
-            emit_byte with native, 0
-            emit_byte with native, 0
-            emit_rip_call with native, iat_write
+            if last_push_string equals true:
+                emit_byte with native, 88
+                emit_byte with native, 90
+                emit_byte with native, 73
+                emit_byte with native, 137
+                emit_byte with native, 192
+                emit_load_rip_rax with native, 8448
+                emit_byte with native, 72
+                emit_byte with native, 137
+                emit_byte with native, 193
+                emit_rip_lea with native, 76, 13, 8456
+                emit_byte with native, 72
+                emit_byte with native, 199
+                emit_byte with native, 68
+                emit_byte with native, 36
+                emit_byte with native, 32
+                emit_byte with native, 0
+                emit_byte with native, 0
+                emit_byte with native, 0
+                emit_byte with native, 0
+                emit_rip_call with native, iat_write
+            otherwise:
+                emit_number_print with native, buffer_va, 8448, 8456, iat_write
+            set last_push_string to false
         if op equals "eq" or op equals "neq" or op equals "lt" or op equals "lte" or op equals "gt" or op equals "gte":
             emit_byte with native, 91
             emit_byte with native, 88
@@ -295,15 +303,33 @@ define emit_native_bytecode with code, strmap, jump_map, handle_slot, written_sl
                 emit_byte with native, 15
                 emit_byte with native, 195
             emit_byte with native, 80
+        if op equals "addto":
+            set name to key "arg" of ins
+            set slot_va to 8448
+            if var_map has key name:
+                set slot_va to key name of var_map
+            set slot_rva to slot_va - 5368709120
+            emit_byte with native, 91
+            emit_load_rip_rax with native, slot_rva
+            emit_byte with native, 72
+            emit_byte with native, 1
+            emit_byte with native, 216
+            emit_store_rip_rax with native, slot_rva
         if op equals "store":
             emit_byte with native, 88
             set name to key "arg" of ins
-            set slot to 5368717568
-            if name equals "x":
-                set slot to 5368717568
-            emit_store_rip_rax with native, 8448
+            set slot_va to 8448
+            if var_map has key name:
+                set slot_va to key name of var_map
+            set slot_rva to slot_va - 5368709120
+            emit_store_rip_rax with native, slot_rva
         if op equals "load":
-            emit_load_rip_rax with native, 8448
+            set name to key "arg" of ins
+            set slot_va to 8448
+            if var_map has key name:
+                set slot_va to key name of var_map
+            set slot_rva to slot_va - 5368709120
+            emit_load_rip_rax with native, slot_rva
             emit_byte with native, 80
         if op equals "jmp" or op equals "jf":
             set target_bc to key "arg" of ins
@@ -337,7 +363,20 @@ define build_bytecode_exe with code:
     set strmap to empty map
     set strdata to empty list
     set jump_map to empty map
-    set native0 to emit_native_bytecode with code, strmap, jump_map, 5368717568, 5368717576, 8264, 8272
+    set var_map to empty map
+    set var_count to 0
+    for each ins in code:
+        set op to key "op" of ins
+        if op equals "store" or op equals "load":
+            set nm to key "arg" of ins
+            set known_var to var_map has key nm
+            if known_var equals false:
+                add 1 to var_count
+                set vi to var_count - 1
+                set slot_rva to 8512 + vi * 8
+                set key nm of var_map to 5368709120 + slot_rva
+    set buffer_va to 5368717648
+    set native0 to emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
     set strbase to 4096 + length of native0
     set strmap to empty map
     for each ins in code:
@@ -353,7 +392,7 @@ define build_bytecode_exe with code:
                     for each c in split v by "":
                         set bc to key c of ascii_map
                         emit_byte with strdata, bc
-    set native to emit_native_bytecode with code, strmap, jump_map, 5368717568, 5368717576, 8264, 8272
+    set native to emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
     set data to empty list
     for each b in native:
         emit_byte with data, b

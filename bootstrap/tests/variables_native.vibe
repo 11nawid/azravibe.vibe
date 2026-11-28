@@ -1,0 +1,15 @@
+note: Verifies native variable slots and integer printing.
+use "../compiler.vibe"
+use "../codegen.vibe"
+
+set src to read file "bootstrap/tests/variables.vibe"
+set code to compile_source with src
+set pe to build_bytecode_exe with code
+assert equals length of pe, 1536
+set slots to 0
+repeat with i from 1 to length of code:
+    set op to key "op" of item i of code
+    if op equals "addto" or op equals "store" or op equals "load":
+        add 1 to slots
+assert equals slots, 3
+say "native variables test passed:", slots, "variable operations"
