@@ -1,0 +1,14 @@
+note: Verifies native string concatenation from multi-value say.
+use "../compiler.vibe"
+use "../codegen.vibe"
+
+set src to read file "bootstrap/tests/concat.vibe"
+set code to compile_source with src
+set pe to build_bytecode_exe with code
+assert equals length of pe, 1536
+set adds to 0
+repeat with i from 1 to length of code:
+    if key "op" of item i of code equals "add":
+        add 1 to adds
+assert equals adds, 2
+say "native concat test passed:", adds, "concat"
