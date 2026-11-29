@@ -10,8 +10,11 @@ define emit_pending with pending, out, strmap, strdata, base:
             set addr to 5368709120 + base + length of strdata
             set key s of strmap to addr
             for each c in split s by "":
-                set bc to key c of ascii_map
+                set bc to 63
+                if ascii_map has key c:
+                    set bc to key c of ascii_map
                 emit_byte with strdata, bc
+            emit_byte with strdata, 0
         set ins to empty map
         set key "op" of ins to "push"
         set key "arg" of ins to s
@@ -47,6 +50,12 @@ define fold_strings with code, strmap, strdata, base:
         set key "op" of new_ins to op
         if ins has key "arg":
             set key "arg" of new_ins to key "arg" of ins
+        if ins has key "count":
+            set key "count" of new_ins to key "count" of ins
+        if ins has key "params":
+            set key "params" of new_ins to key "params" of ins
+        if ins has key "addr":
+            set key "addr" of new_ins to key "addr" of ins
         if op equals "jmp" or op equals "jf":
             set old_target to key "arg" of new_ins
             set old_key to "i" + old_target
@@ -64,4 +73,9 @@ define fold_strings with code, strmap, strdata, base:
             set old_key to "i" + old_target
             if idxmap has key old_key:
                 set key "arg" of ins to key old_key of idxmap
+        if op equals "funcdef":
+            set old_addr to key "addr" of ins
+            set old_key to "i" + old_addr
+            if idxmap has key old_key:
+                set key "addr" of ins to key old_key of idxmap
     give back out

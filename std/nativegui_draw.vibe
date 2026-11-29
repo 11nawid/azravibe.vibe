@@ -1,0 +1,23 @@
+note: std/nativegui_draw.vibe — native Win32 GDI canvas drawing helpers in pure Azra.
+
+define rgb with r, g, b:
+    set g_part to g * 256
+    set b_part to b * 65536
+    set c to r + g_part
+    set c to c + b_part
+    give back c
+
+define begin_paint:
+    give back gui_begin_paint
+
+define end_paint:
+    give back gui_end_paint
+
+define invalidate_canvas:
+    give back gui_invalidate
+
+define fill_rect with hdc, x, y, w, h, color:
+    give back gui_fill_rect with hdc, x, y, w, h, color
+
+define draw_text with hdc, x, y, text, color:
+    give back gui_draw_text with hdc, x, y, text, color

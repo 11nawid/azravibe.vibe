@@ -1,0 +1,29 @@
+note: std/nativegui_layout.vibe — UI layout helpers in pure Azra.
+
+define row_x with start_x, index, item_w, gap:
+    set step to item_w + gap
+    set off to index * step
+    give back start_x + off
+
+define col_y with start_y, index, item_h, gap:
+    set step to item_h + gap
+    set off to index * step
+    give back start_y + off
+
+define center_x with container_w, item_w:
+    set diff to container_w - item_w
+    give back diff / 2
+
+define center_y with container_h, item_h:
+    set diff to container_h - item_h
+    give back diff / 2
+
+define grid_x with start_x, col, cell_w, gap:
+    set step to cell_w + gap
+    set off to col * step
+    give back start_x + off
+
+define grid_y with start_y, row, cell_h, gap:
+    set step to cell_h + gap
+    set off to row * step
+    give back start_y + off

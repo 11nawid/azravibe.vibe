@@ -1,0 +1,180 @@
+note: native_gui_gdi.vibe — Win32 GDI canvas, menus, and file dialogs for native_gui_ops.
+use "pe.vibe"
+use "native_win64.vibe"
+
+define gdi_mov32_rip_imm with code, target_rva, imm:
+    set here to 4096 + length of code
+    set adj to here + 10
+    set disp to target_rva - adj
+    emit_byte with code, 199
+    emit_byte with code, 5
+    emit_dword with code, disp
+    emit_dword with code, imm
+
+define gdi_store32_rip_rax with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 6
+    set disp to target_rva - adj
+    emit_byte with code, 137
+    emit_byte with code, 5
+    emit_dword with code, disp
+
+define gdi_push_imm with code, val:
+    emit_byte with code, 72
+    emit_byte with code, 184
+    emit_qword with code, val
+    emit_byte with code, 80
+
+define gdi_push_lea with code, rva:
+    emit_rip_lea with code, 72, 5, rva
+    emit_byte with code, 80
+
+define gdi_push_load with code, rva:
+    w64_load_rip_rax with code, rva
+    emit_byte with code, 80
+
+define emit_gdi_dispatch with code, name, arg_types, data_rva, iat_map, tstack:
+    set sc to data_rva + 168
+    set n6 to "n", "n", "n", "n", "n", "n"
+    if name equals "gui_begin_paint":
+        gdi_push_load with code, data_rva + 424
+        gdi_push_lea with code, data_rva + 512
+        emit_win64_call_via_slots with code, key "BeginPaint" of iat_map, 2, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_end_paint":
+        gdi_push_load with code, data_rva + 424
+        gdi_push_lea with code, data_rva + 512
+        emit_win64_call_via_slots with code, key "EndPaint" of iat_map, 2, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_invalidate":
+        gdi_push_load with code, data_rva + 424
+        gdi_push_imm with code, 0
+        gdi_push_imm with code, 1
+        emit_win64_call_via_slots with code, key "InvalidateRect" of iat_map, 3, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_fill_rect":
+        note: Stack: hdc, x, y, w, h, color
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 40
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 32
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 24
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 16
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 8
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+
+        set rect to data_rva + 584
+        w64_load_rip_rax with code, sc + 8
+        gdi_store32_rip_rax with code, rect
+        w64_load_rip_rax with code, sc + 16
+        gdi_store32_rip_rax with code, rect + 4
+        w64_load_rip_rax with code, sc + 8
+        emit_byte with code, 72
+        emit_byte with code, 137
+        emit_byte with code, 195
+        w64_load_rip_rax with code, sc + 24
+        emit_byte with code, 72
+        emit_byte with code, 1
+        emit_byte with code, 216
+        gdi_store32_rip_rax with code, rect + 8
+        w64_load_rip_rax with code, sc + 16
+        emit_byte with code, 72
+        emit_byte with code, 137
+        emit_byte with code, 195
+        w64_load_rip_rax with code, sc + 32
+        emit_byte with code, 72
+        emit_byte with code, 1
+        emit_byte with code, 216
+        gdi_store32_rip_rax with code, rect + 12
+
+        gdi_push_load with code, sc + 40
+        emit_win64_call_via_slots with code, key "CreateSolidBrush" of iat_map, 1, n6, sc + 64
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 48
+        gdi_push_load with code, sc
+        gdi_push_lea with code, rect
+        gdi_push_load with code, sc + 48
+        emit_win64_call_via_slots with code, key "FillRect" of iat_map, 3, n6, sc + 64
+        emit_byte with code, 88
+        gdi_push_load with code, sc + 48
+        emit_win64_call_via_slots with code, key "DeleteObject" of iat_map, 1, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_draw_text":
+        note: Stack: hdc, x, y, text[addr,len], color
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 40
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 24
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 16
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 8
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 4
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+        gdi_push_load with code, sc
+        gdi_push_load with code, sc + 40
+        emit_win64_call_via_slots with code, key "SetTextColor" of iat_map, 2, n6, sc + 64
+        emit_byte with code, 88
+        gdi_push_load with code, sc
+        gdi_push_imm with code, 1
+        emit_win64_call_via_slots with code, key "SetBkMode" of iat_map, 2, n6, sc + 64
+        emit_byte with code, 88
+        gdi_push_load with code, sc
+        gdi_push_load with code, sc + 4
+        gdi_push_load with code, sc + 8
+        gdi_push_load with code, sc + 16
+        gdi_push_load with code, sc + 24
+        emit_win64_call_via_slots with code, key "TextOutA" of iat_map, 5, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_create_menu":
+        emit_win64_call_via_slots with code, key "CreateMenu" of iat_map, 0, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_create_popup":
+        emit_win64_call_via_slots with code, key "CreatePopupMenu" of iat_map, 0, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_append_menu":
+        emit_win64_call_via_slots with code, key "AppendMenuA" of iat_map, 4, arg_types, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_set_menu":
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+        gdi_push_load with code, data_rva + 424
+        gdi_push_load with code, sc
+        emit_win64_call_via_slots with code, key "SetMenu" of iat_map, 2, n6, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_open_file" or name equals "gui_save_file":
+        set ofn to data_rva + 600
+        set fbuf to data_rva + 752
+        gdi_mov32_rip_imm with code, ofn, 152
+        w64_load_rip_rax with code, data_rva + 424
+        w64_store_rip_rax with code, ofn + 8
+        emit_rip_lea with code, 72, 5, fbuf
+        w64_store_rip_rax with code, ofn + 24
+        gdi_mov32_rip_imm with code, ofn + 32, 260
+        gdi_mov32_rip_imm with code, fbuf, 0
+        gdi_push_lea with code, ofn
+        set fn_name to "GetOpenFileNameA"
+        if name equals "gui_save_file":
+            set fn_name to "GetSaveFileNameA"
+        emit_win64_call_via_slots with code, key fn_name of iat_map, 1, n6, sc + 64
+        emit_byte with code, 88
+        gdi_push_lea with code, fbuf
+        gdi_push_imm with code, 260
+        add "s" to tstack
+        give back true
+    give back false

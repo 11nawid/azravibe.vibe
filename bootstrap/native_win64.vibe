@@ -1,0 +1,81 @@
+note: native_win64.vibe — Windows x64 ABI calls and native function calls in Azra.
+use "pe.vibe"
+
+define w64_store_rip_rax with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 7
+    set disp to target_rva - adj
+    emit_byte with code, 72
+    emit_byte with code, 137
+    emit_byte with code, 5
+    emit_dword with code, disp
+
+define w64_load_rip_rax with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 7
+    set disp to target_rva - adj
+    emit_byte with code, 72
+    emit_byte with code, 139
+    emit_byte with code, 5
+    emit_dword with code, disp
+
+define w64_store_rsp_rax with code, disp:
+    emit_byte with code, 72
+    emit_byte with code, 137
+    emit_byte with code, 132
+    emit_byte with code, 36
+    emit_dword with code, disp
+
+define emit_win64_call_via_slots with code, iat_rva, nargs, arg_types, scratch_rva:
+    set k to nargs
+    while k greater_than= 1:
+        set t to "n"
+        if k less_than= length of arg_types:
+            set t to item k of arg_types
+        if t equals "s":
+            emit_byte with code, 88
+            emit_byte with code, 88
+        otherwise:
+            emit_byte with code, 88
+        set k1 to k - 1
+        w64_store_rip_rax with code, scratch_rva + k1 * 8
+        subtract 1 from k
+
+    set k to 5
+    while k less_than= nargs:
+        set k1 to k - 1
+        set k5 to k - 5
+        w64_load_rip_rax with code, scratch_rva + k1 * 8
+        w64_store_rsp_rax with code, 32 + k5 * 8
+        add 1 to k
+
+    if nargs greater_than= 1:
+        w64_load_rip_rax with code, scratch_rva
+        emit_byte with code, 72
+        emit_byte with code, 137
+        emit_byte with code, 193
+    if nargs greater_than= 2:
+        w64_load_rip_rax with code, scratch_rva + 8
+        emit_byte with code, 72
+        emit_byte with code, 137
+        emit_byte with code, 194
+    if nargs greater_than= 3:
+        w64_load_rip_rax with code, scratch_rva + 16
+        emit_byte with code, 73
+        emit_byte with code, 137
+        emit_byte with code, 192
+    if nargs greater_than= 4:
+        w64_load_rip_rax with code, scratch_rva + 24
+        emit_byte with code, 73
+        emit_byte with code, 137
+        emit_byte with code, 193
+
+    emit_rip_call with code, iat_rva
+    emit_byte with code, 80
+
+define emit_rel_call with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 5
+    set disp to target_rva - adj
+    emit_byte with code, 232
+    emit_dword with code, disp

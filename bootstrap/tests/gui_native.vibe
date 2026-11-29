@@ -1,0 +1,12 @@
+note: Verifies native multi-DLL Win32 GUI EXE generation from pure .vibe source.
+use "../compiler.vibe"
+use "../codegen.vibe"
+
+set src to read file "bootstrap/tests/gui_auto_probe.vibe"
+set code to compile_source with src
+set pe to build_bytecode_exe with code
+assert equals item 1 of pe, 77
+assert equals item 2 of pe, 90
+assert equals item 129 of pe, 80
+assert equals item 130 of pe, 69
+say "native gui test passed:", length of pe, "bytes"

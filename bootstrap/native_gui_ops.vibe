@@ -1,0 +1,204 @@
+note: native_gui_ops.vibe — Win32 GUI control, event loop, timer, and GDI emitters.
+use "native_gui_rt.vibe"
+use "native_gui_gdi.vibe"
+
+define emit_gui_ctrl with code, kind, data_rva, iat_map:
+    set sc to data_rva + 168
+    set n12 to "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n"
+    note: Stack has text[addr,len], x, y, w, h
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 32
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 24
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 16
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 8
+    emit_byte with code, 88
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc
+
+    note: Increment next_ctrl_id at data_rva+464
+    w64_load_rip_rax with code, data_rva + 464
+    emit_byte with code, 72
+    emit_byte with code, 255
+    emit_byte with code, 192
+    w64_store_rip_rax with code, data_rva + 464
+
+    set style to 1342177280
+    set exstyle to 0
+    if kind equals "button":
+        set style to 1342177281
+        rt_mov32_rip_imm32 with code, data_rva + 1280, 1414812994
+        rt_mov32_rip_imm32 with code, data_rva + 1284, 20047
+    if kind equals "label":
+        rt_mov32_rip_imm32 with code, data_rva + 1280, 1413567571
+        rt_mov32_rip_imm32 with code, data_rva + 1284, 17225
+    if kind equals "input":
+        set exstyle to 512
+        set style to 1350565888
+        rt_mov32_rip_imm32 with code, data_rva + 1280, 1414087749
+        rt_mov32_rip_imm32 with code, data_rva + 1284, 0
+
+    rt_push_imm with code, exstyle
+    rt_push_rip_lea with code, data_rva + 1280
+    rt_push_rip_load with code, sc
+    rt_push_imm with code, style
+    rt_push_rip_load with code, sc + 8
+    rt_push_rip_load with code, sc + 16
+    rt_push_rip_load with code, sc + 24
+    rt_push_rip_load with code, sc + 32
+    rt_push_rip_load with code, data_rva + 424
+    rt_push_rip_load with code, data_rva + 464
+    rt_push_imm with code, 0
+    rt_push_imm with code, 0
+    emit_win64_call_via_slots with code, key "CreateWindowExA" of iat_map, 12, n12, sc + 64
+    emit_byte with code, 88
+    if kind equals "button":
+        w64_load_rip_rax with code, data_rva + 464
+    emit_byte with code, 80
+
+define emit_gui_poll with code, data_rva, iat_map:
+    set sc to data_rva + 168
+    set n5 to "n", "n", "n", "n", "n"
+    set msg_rva to data_rva + 376
+    rt_mov_rip_imm32 with code, data_rva + 432, 0
+    rt_push_rip_lea with code, msg_rva
+    rt_push_imm with code, 0
+    rt_push_imm with code, 0
+    rt_push_imm with code, 0
+    rt_push_imm with code, 1
+    emit_win64_call_via_slots with code, key "PeekMessageA" of iat_map, 5, n5, sc + 64
+    emit_byte with code, 88
+    emit_byte with code, 72
+    emit_byte with code, 133
+    emit_byte with code, 192
+    emit_byte with code, 15
+    emit_byte with code, 132
+    set jz_off to length of code
+    emit_dword with code, 0
+
+    note: Check WM_QUIT (msg+8 == 18) - MSG.message is UINT at offset 8; load as 32-bit
+    w64_load_rip_rax with code, msg_rva + 8
+    emit_byte with code, 37
+    emit_dword with code, 4294967295
+    emit_byte with code, 61
+    emit_dword with code, 18
+    emit_byte with code, 117
+    emit_byte with code, 13
+    rt_mov_rip_imm32 with code, data_rva + 432, 3
+    emit_byte with code, 235
+    set jmp_end to length of code
+    emit_byte with code, 0
+
+    rt_push_rip_lea with code, msg_rva
+    emit_win64_call_via_slots with code, key "TranslateMessage" of iat_map, 1, n5, sc + 64
+    emit_byte with code, 88
+    rt_push_rip_lea with code, msg_rva
+    emit_win64_call_via_slots with code, key "DispatchMessageA" of iat_map, 1, n5, sc + 64
+    emit_byte with code, 88
+
+    set done_off to length of code
+    rt_patch_jne with code, jz_off
+    set jmp_end_next to jmp_end + 1
+    set item jmp_end_next of code to done_off - jmp_end_next
+    w64_load_rip_rax with code, data_rva + 432
+    emit_byte with code, 80
+
+define emit_gui_dispatch with code, name, arg_types, data_rva, iat_map, wndproc_rva, tstack:
+    set sc to data_rva + 168
+    set n5 to "n", "n", "n", "n", "n"
+    if name equals "gui_init":
+        emit_gui_init with code, data_rva, iat_map, wndproc_rva
+        add "n" to tstack
+        give back true
+    if name equals "gui_label":
+        emit_gui_ctrl with code, "label", data_rva, iat_map
+        add "n" to tstack
+        give back true
+    if name equals "gui_button":
+        emit_gui_ctrl with code, "button", data_rva, iat_map
+        add "n" to tstack
+        give back true
+    if name equals "gui_input":
+        emit_gui_ctrl with code, "input", data_rva, iat_map
+        add "n" to tstack
+        give back true
+    if name equals "gui_poll":
+        emit_gui_poll with code, data_rva, iat_map
+        add "n" to tstack
+        give back true
+    if name equals "gui_event_id":
+        rt_push_rip_load with code, data_rva + 440
+        add "n" to tstack
+        give back true
+    if name equals "gui_event_x":
+        rt_push_rip_load with code, data_rva + 448
+        add "n" to tstack
+        give back true
+    if name equals "gui_event_y":
+        rt_push_rip_load with code, data_rva + 456
+        add "n" to tstack
+        give back true
+    if name equals "gui_set_text":
+        emit_win64_call_via_slots with code, key "SetWindowTextA" of iat_map, 2, arg_types, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_get_text":
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+        rt_push_rip_load with code, sc
+        rt_push_rip_lea with code, data_rva + 1012
+        rt_push_imm with code, 256
+        emit_win64_call_via_slots with code, key "GetWindowTextA" of iat_map, 3, n5, sc + 64
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 8
+        rt_push_rip_lea with code, data_rva + 1012
+        rt_push_rip_load with code, sc + 8
+        add "s" to tstack
+        give back true
+    if name equals "gui_message":
+        emit_byte with code, 88
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 8
+        emit_byte with code, 88
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+        rt_push_imm with code, 0
+        rt_push_rip_load with code, sc
+        rt_push_rip_load with code, sc + 8
+        rt_push_imm with code, 0
+        emit_win64_call_via_slots with code, key "MessageBoxA" of iat_map, 4, n5, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_timer":
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc + 8
+        emit_byte with code, 88
+        w64_store_rip_rax with code, sc
+        rt_push_rip_load with code, data_rva + 424
+        rt_push_rip_load with code, sc
+        rt_push_rip_load with code, sc + 8
+        rt_push_imm with code, 0
+        emit_win64_call_via_slots with code, key "SetTimer" of iat_map, 4, n5, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_close":
+        rt_push_rip_load with code, data_rva + 424
+        rt_push_imm with code, 16
+        rt_push_imm with code, 0
+        rt_push_imm with code, 0
+        emit_win64_call_via_slots with code, key "PostMessageA" of iat_map, 4, n5, sc + 64
+        add "n" to tstack
+        give back true
+    if name equals "gui_exit":
+        emit_byte with code, 72
+        emit_byte with code, 131
+        emit_byte with code, 228
+        emit_byte with code, 240
+        emit_byte with code, 49
+        emit_byte with code, 201
+        emit_rip_call with code, key "ExitProcess" of iat_map
+        add "n" to tstack
+        give back true
+    give back emit_gdi_dispatch with code, name, arg_types, data_rva, iat_map, tstack

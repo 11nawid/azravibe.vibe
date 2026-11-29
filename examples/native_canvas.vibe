@@ -1,0 +1,38 @@
+note: examples/native_canvas.vibe — standalone native Win32 GDI canvas & layout app in pure Azra.
+use "std/nativegui"
+use "std/nativegui_draw"
+use "std/nativegui_layout"
+
+set win to window with "Azra Native Canvas", 480, 340
+set bx to center_x with 480, 140
+set paint_btn to button with "Paint Canvas", bx, 20, 140, 32
+set file_btn to button with "Open File", bx, 62, 140, 32
+set status_lbl to label with "Click Paint Canvas or press keys", 24, 106, 420, 24
+
+set bg_color to rgb with 30, 41, 59
+set accent_color to rgb with 56, 189, 248
+set text_color to rgb with 248, 250, 252
+
+set running to 1
+while running equals 1:
+    set ev to poll_event
+    if ev equals 1:
+        set cid to event_id
+        if cid equals paint_btn:
+            set hdc to begin_paint
+            set r1 to fill_rect with hdc, 24, 145, 420, 130, bg_color
+            set r2 to fill_rect with hdc, 40, 165, 180, 40, accent_color
+            set r3 to draw_text with hdc, 48, 175, "Azra Native GDI", text_color
+            set r4 to end_paint
+        if cid equals file_btn:
+            set path to open_file_dialog
+            set r to set_text with status_lbl, path
+    if ev equals 5:
+        set k to event_id
+        set r to set_text with status_lbl, "Key pressed!"
+    if ev equals 7:
+        set mx to event_x
+        set my to event_y
+        set r to set_text with status_lbl, "Mouse clicked!"
+    if ev equals 3:
+        set running to 0

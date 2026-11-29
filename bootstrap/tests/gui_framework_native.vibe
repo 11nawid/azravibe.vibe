@@ -1,0 +1,16 @@
+note: Verifies native GUI framework modules (std/nativegui, draw, layout) compile to PE32+ EXE.
+use "../loader.vibe"
+use "../codegen.vibe"
+
+set s1 to read file "examples/native_counter.vibe"
+set c1 to compile_program with s1
+set pe1 to build_bytecode_exe with c1
+assert equals item 1 of pe1, 77
+assert equals item 2 of pe1, 90
+
+set s2 to read file "examples/native_canvas.vibe"
+set c2 to compile_program with s2
+set pe2 to build_bytecode_exe with c2
+assert equals item 1 of pe2, 77
+assert equals item 2 of pe2, 90
+say "native gui framework test passed:", length of pe1, "and", length of pe2, "bytes"

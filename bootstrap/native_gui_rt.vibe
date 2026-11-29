@@ -1,0 +1,246 @@
+note: native_gui_rt.vibe — Win32 GUI x64 runtime emitter (WndProc + controls + GDI + dialogs).
+use "pe.vibe"
+use "native_win64.vibe"
+
+define rt_mov_rip_imm32 with code, target_rva, imm:
+    set here to 4096 + length of code
+    set adj to here + 11
+    set disp to target_rva - adj
+    emit_byte with code, 72
+    emit_byte with code, 199
+    emit_byte with code, 5
+    emit_dword with code, disp
+    emit_dword with code, imm
+
+define rt_mov32_rip_imm32 with code, target_rva, imm:
+    set here to 4096 + length of code
+    set adj to here + 10
+    set disp to target_rva - adj
+    emit_byte with code, 199
+    emit_byte with code, 5
+    emit_dword with code, disp
+    emit_dword with code, imm
+
+define rt_store_rip_r8 with code, target_rva:
+    set here to 4096 + length of code
+    set adj to here + 7
+    set disp to target_rva - adj
+    emit_byte with code, 76
+    emit_byte with code, 137
+    emit_byte with code, 5
+    emit_dword with code, disp
+
+define rt_cmp_edx with code, imm:
+    emit_byte with code, 129
+    emit_byte with code, 250
+    emit_dword with code, imm
+
+define rt_jne_skip with code, patch_list:
+    emit_byte with code, 15
+    emit_byte with code, 133
+    add length of code to patch_list
+    emit_dword with code, 0
+
+define rt_patch_jne with code, disp_off:
+    set target to length of code
+    set disp_end to disp_off + 4
+    set disp to target - disp_end
+    set b0 to disp modulo 256
+    set d1 to disp / 256
+    set b1 to d1 modulo 256
+    set d2 to d1 / 256
+    set b2 to d2 modulo 256
+    set d3 to d2 / 256
+    set b3 to d3 modulo 256
+    set item disp_off + 1 of code to b0
+    set item disp_off + 2 of code to b1
+    set item disp_off + 3 of code to b2
+    set item disp_off + 4 of code to b3
+
+define rt_ret_zero with code:
+    emit_byte with code, 72
+    emit_byte with code, 131
+    emit_byte with code, 196
+    emit_byte with code, 40
+    emit_byte with code, 49
+    emit_byte with code, 192
+    emit_byte with code, 195
+
+define emit_wndproc with code, data_rva, iat_map:
+    set wndproc_rva to 4096 + length of code
+    set ev_type to data_rva + 432
+    set ev_id to data_rva + 440
+    set ev_x to data_rva + 448
+    set ev_y to data_rva + 456
+    set patches to empty list
+    note: WndProc prologue - Windows calls with ret on stack, RSP misaligned by 8
+    emit_byte with code, 72
+    emit_byte with code, 131
+    emit_byte with code, 236
+    emit_byte with code, 40
+
+    note: WM_COMMAND (273)
+    rt_cmp_edx with code, 273
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 1
+    emit_byte with code, 76
+    emit_byte with code, 137
+    emit_byte with code, 192
+    emit_byte with code, 37
+    emit_dword with code, 65535
+    w64_store_rip_rax with code, ev_id
+    rt_ret_zero with code
+    rt_patch_jne with code, item 1 of patches
+
+    note: WM_TIMER (275)
+    rt_cmp_edx with code, 275
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 4
+    rt_store_rip_r8 with code, ev_id
+    rt_ret_zero with code
+    rt_patch_jne with code, item 2 of patches
+
+    note: WM_KEYDOWN (256)
+    rt_cmp_edx with code, 256
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 5
+    rt_store_rip_r8 with code, ev_id
+    rt_ret_zero with code
+    rt_patch_jne with code, item 3 of patches
+
+    note: WM_CHAR (258)
+    rt_cmp_edx with code, 258
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 6
+    rt_store_rip_r8 with code, ev_id
+    rt_ret_zero with code
+    rt_patch_jne with code, item 4 of patches
+
+    note: WM_LBUTTONDOWN (513) & WM_MOUSEMOVE (512)
+    rt_cmp_edx with code, 513
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 7
+    emit_byte with code, 76
+    emit_byte with code, 137
+    emit_byte with code, 200
+    emit_byte with code, 37
+    emit_dword with code, 65535
+    w64_store_rip_rax with code, ev_x
+    emit_byte with code, 76
+    emit_byte with code, 137
+    emit_byte with code, 200
+    emit_byte with code, 72
+    emit_byte with code, 193
+    emit_byte with code, 232
+    emit_byte with code, 16
+    emit_byte with code, 37
+    emit_dword with code, 65535
+    w64_store_rip_rax with code, ev_y
+    rt_ret_zero with code
+    rt_patch_jne with code, item 5 of patches
+
+    note: WM_DESTROY (2)
+    rt_cmp_edx with code, 2
+    rt_jne_skip with code, patches
+    rt_mov_rip_imm32 with code, ev_type, 3
+    emit_byte with code, 49
+    emit_byte with code, 201
+    emit_rip_call with code, key "PostQuitMessage" of iat_map
+    rt_ret_zero with code
+    rt_patch_jne with code, item 6 of patches
+
+    note: Default -> jmp [DefWindowProcA]
+    emit_byte with code, 72
+    emit_byte with code, 131
+    emit_byte with code, 196
+    emit_byte with code, 40
+    set here to 4096 + length of code
+    set adj to here + 6
+    set def_iat to key "DefWindowProcA" of iat_map
+    set disp to def_iat - adj
+    emit_byte with code, 255
+    emit_byte with code, 37
+    emit_dword with code, disp
+    give back wndproc_rva
+
+define rt_push_imm with code, val:
+    emit_byte with code, 72
+    emit_byte with code, 184
+    emit_qword with code, val
+    emit_byte with code, 80
+
+define rt_push_rip_lea with code, rva:
+    emit_rip_lea with code, 72, 5, rva
+    emit_byte with code, 80
+
+define rt_push_rip_load with code, rva:
+    w64_load_rip_rax with code, rva
+    emit_byte with code, 80
+
+define emit_gui_init with code, data_rva, iat_map, wndproc_rva:
+    set sc to data_rva + 168
+    note: Stack has title[addr,len], width, height
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 16
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 8
+    emit_byte with code, 88
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc
+
+    note: Write "AzraWin\0" at data_rva+1272
+    rt_mov32_rip_imm32 with code, data_rva + 1272, 1634892353
+    rt_mov32_rip_imm32 with code, data_rva + 1276, 7235927
+
+    set n2 to "n", "n"
+    set n12 to "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n"
+    note: hInst = GetModuleHandleA(0) -> sc+24
+    rt_push_imm with code, 0
+    emit_win64_call_via_slots with code, key "GetModuleHandleA" of iat_map, 1, n2, sc + 64
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 24
+
+    note: hCursor = LoadCursorA(0, 32512) -> sc+32
+    rt_push_imm with code, 0
+    rt_push_imm with code, 32512
+    emit_win64_call_via_slots with code, key "LoadCursorA" of iat_map, 2, n2, sc + 64
+    emit_byte with code, 88
+    w64_store_rip_rax with code, sc + 32
+
+    note: Fill WNDCLASSEXA at data_rva+296
+    set wc to data_rva + 296
+    rt_mov32_rip_imm32 with code, wc, 80
+    rt_mov32_rip_imm32 with code, wc + 4, 3
+    emit_rip_lea with code, 72, 5, wndproc_rva
+    w64_store_rip_rax with code, wc + 8
+    w64_load_rip_rax with code, sc + 24
+    w64_store_rip_rax with code, wc + 24
+    w64_load_rip_rax with code, sc + 32
+    w64_store_rip_rax with code, wc + 40
+    rt_mov_rip_imm32 with code, wc + 48, 6
+    emit_rip_lea with code, 72, 5, data_rva + 1272
+    w64_store_rip_rax with code, wc + 64
+
+    rt_push_rip_lea with code, wc
+    emit_win64_call_via_slots with code, key "RegisterClassExA" of iat_map, 1, n2, sc + 64
+    emit_byte with code, 88
+
+    note: CreateWindowExA(0, "AzraWin", title, 0x10CF0000, 100, 100, w, h, 0, 0, hInst, 0)
+    rt_push_imm with code, 0
+    rt_push_rip_lea with code, data_rva + 1272
+    rt_push_rip_load with code, sc
+    rt_push_imm with code, 282001408
+    rt_push_imm with code, 100
+    rt_push_imm with code, 100
+    rt_push_rip_load with code, sc + 8
+    rt_push_rip_load with code, sc + 16
+    rt_push_imm with code, 0
+    rt_push_imm with code, 0
+    rt_push_rip_load with code, sc + 24
+    rt_push_imm with code, 0
+    emit_win64_call_via_slots with code, key "CreateWindowExA" of iat_map, 12, n12, sc + 64
+    emit_byte with code, 88
+    w64_store_rip_rax with code, data_rva + 424
+    rt_mov_rip_imm32 with code, data_rva + 464, 100
+    w64_load_rip_rax with code, data_rva + 424
+    emit_byte with code, 80

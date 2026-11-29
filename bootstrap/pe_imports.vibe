@@ -1,0 +1,170 @@
+note: pe_imports.vibe — multi-DLL PE32+ import directory and IAT builder in Azra.
+use "pe.vibe"
+
+define emit_cstr with out, text:
+    for each c in split text by "":
+        set bc to 63
+        if ascii_map has key c:
+            set bc to key c of ascii_map
+        emit_byte with out, bc
+    emit_byte with out, 0
+
+define win32_dll_map:
+    set m to empty map
+    set k_funcs to "GetStdHandle", "WriteFile", "ExitProcess", "GetModuleHandleA", "GetTickCount64", "Sleep"
+    for each fn in k_funcs:
+        set key fn of m to "kernel32.dll"
+    set u_funcs to "MessageBoxA", "RegisterClassExA", "CreateWindowExA", "ShowWindow", "UpdateWindow", "GetMessageA", "PeekMessageA", "TranslateMessage", "DispatchMessageA", "DefWindowProcA", "PostQuitMessage", "PostMessageA", "DestroyWindow", "LoadCursorA", "SetWindowTextA", "GetWindowTextA", "SetTimer", "KillTimer", "BeginPaint", "EndPaint", "FillRect", "InvalidateRect", "CreateMenu", "CreatePopupMenu", "AppendMenuA", "SetMenu"
+    for each fn in u_funcs:
+        set key fn of m to "user32.dll"
+    set g_funcs to "CreateSolidBrush", "CreatePen", "SelectObject", "DeleteObject", "Rectangle", "Ellipse", "MoveToEx", "LineTo", "TextOutA", "SetTextColor", "SetBkMode"
+    for each fn in g_funcs:
+        set key fn of m to "gdi32.dll"
+    set c_funcs to "GetOpenFileNameA", "GetSaveFileNameA"
+    for each fn in c_funcs:
+        set key fn of m to "comdlg32.dll"
+    give back m
+
+define gui_needed_funcs:
+    set fs to "GetStdHandle", "WriteFile", "ExitProcess", "GetModuleHandleA", "LoadCursorA", "RegisterClassExA", "CreateWindowExA", "ShowWindow", "UpdateWindow", "GetMessageA", "PeekMessageA", "TranslateMessage", "DispatchMessageA", "DefWindowProcA", "PostQuitMessage", "PostMessageA", "DestroyWindow", "SetWindowTextA", "GetWindowTextA", "SetTimer", "KillTimer", "MessageBoxA", "BeginPaint", "EndPaint", "FillRect", "InvalidateRect", "CreateMenu", "CreatePopupMenu", "AppendMenuA", "SetMenu", "CreateSolidBrush", "CreatePen", "SelectObject", "DeleteObject", "Rectangle", "Ellipse", "MoveToEx", "LineTo", "TextOutA", "SetTextColor", "SetBkMode", "GetOpenFileNameA", "GetSaveFileNameA"
+    give back fs
+
+define code_uses_multi_dll with code:
+    set dm to win32_dll_map
+    for each ins in code:
+        if key "op" of ins equals "call":
+            set nm to key "arg" of ins
+            if dm has key nm:
+                give back true
+            if nm starts with "gui_":
+                give back true
+    give back false
+
+define build_dll_specs with code:
+    set dm to win32_dll_map
+    set wanted to empty map
+    set wanted_list to empty list
+    set base_funcs to "GetStdHandle", "WriteFile", "ExitProcess"
+    for each fn in base_funcs:
+        set key fn of wanted to true
+        add fn to wanted_list
+    set has_gui to false
+    for each ins in code:
+        if key "op" of ins equals "call":
+            set nm to key "arg" of ins
+            if dm has key nm:
+                if wanted has key nm equals false:
+                    set key nm of wanted to true
+                    add nm to wanted_list
+            if nm starts with "gui_":
+                set has_gui to true
+    if has_gui equals true:
+        for each fn in gui_needed_funcs:
+            if wanted has key fn equals false:
+                set key fn of wanted to true
+                add fn to wanted_list
+
+    set by_dll to empty map
+    set dll_order to "kernel32.dll", "user32.dll", "gdi32.dll", "comdlg32.dll"
+    for each d in dll_order:
+        set key d of by_dll to empty list
+    for each fn in wanted_list:
+        if dm has key fn:
+            set d to key fn of dm
+            set lst to key d of by_dll
+            add fn to lst
+
+    set specs to empty list
+    for each d in dll_order:
+        set lst to key d of by_dll
+        if length of lst greater_than 0:
+            set sp to empty map
+            set key "name" of sp to d
+            set key "funcs" of sp to lst
+            add sp to specs
+    give back specs
+
+define build_multi_imports with dll_specs, idata_rva:
+    set ndll to length of dll_specs
+    set ndll1 to ndll + 1
+    set idt_size to ndll1 * 20
+    set total_thunks to 0
+    for each sp in dll_specs:
+        add length of key "funcs" of sp + 1 to total_thunks
+
+    set int_off to idt_size
+    set iat_off to int_off + total_thunks * 8
+    set str_off to iat_off + total_thunks * 8
+
+    set out to empty list
+    set cur_str to str_off
+    set dll_name_rvas to empty list
+    set func_hn_rvas to empty list
+    set str_bytes to empty list
+
+    for each sp in dll_specs:
+        set dname to key "name" of sp
+        add idata_rva + cur_str to dll_name_rvas
+        set before to length of str_bytes
+        emit_cstr with str_bytes, dname
+        set dlen to length of str_bytes - before
+        set cur_str to cur_str + dlen
+        set f_rvas to empty list
+        for each fn in key "funcs" of sp:
+            add idata_rva + cur_str to f_rvas
+            set fb to length of str_bytes
+            emit_word with str_bytes, 0
+            emit_cstr with str_bytes, fn
+            set flen to length of str_bytes - fb
+            if flen modulo 2 not_equals 0:
+                emit_byte with str_bytes, 0
+            set flen2 to length of str_bytes - fb
+            set cur_str to cur_str + flen2
+        add f_rvas to func_hn_rvas
+
+    set int_bytes to empty list
+    set iat_bytes to empty list
+    set iat_map to empty map
+    set dll_int_rvas to empty list
+    set dll_iat_rvas to empty list
+
+    repeat with di from 1 to ndll:
+        add idata_rva + int_off + length of int_bytes to dll_int_rvas
+        add idata_rva + iat_off + length of iat_bytes to dll_iat_rvas
+        set sp to item di of dll_specs
+        set fs to key "funcs" of sp
+        set f_rvas to item di of func_hn_rvas
+        repeat with fi from 1 to length of fs:
+            set fn to item fi of fs
+            set hn_rva to item fi of f_rvas
+            set key fn of iat_map to idata_rva + iat_off + length of iat_bytes
+            emit_qword with int_bytes, hn_rva
+            emit_qword with iat_bytes, hn_rva
+        emit_qword with int_bytes, 0
+        emit_qword with iat_bytes, 0
+
+    repeat with di from 1 to ndll:
+        emit_dword with out, item di of dll_int_rvas
+        emit_dword with out, 0
+        emit_dword with out, 0
+        emit_dword with out, item di of dll_name_rvas
+        emit_dword with out, item di of dll_iat_rvas
+    repeat 5 times:
+        emit_dword with out, 0
+
+    for each b in int_bytes:
+        emit_byte with out, b
+    for each b in iat_bytes:
+        emit_byte with out, b
+    for each b in str_bytes:
+        emit_byte with out, b
+
+    while length of out modulo 16 not_equals 0:
+        emit_byte with out, 0
+
+    set res to empty map
+    set key "bytes" of res to out
+    set key "iat" of res to iat_map
+    set key "idt_size" of res to idt_size
+    set key "data_rva" of res to idata_rva + length of out
+    give back res

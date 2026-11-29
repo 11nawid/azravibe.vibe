@@ -1,4 +1,5 @@
 use "pe.vibe"
+use "pe_imports.vibe"
 use "native_emit.vibe"
 use "fold_strings.vibe"
 note: codegen.vibe — PE builders, written in Azra.
@@ -138,7 +139,161 @@ define build_console_exe with message:
         emit_byte with out, b
     give back out
 
+define collect_vars with code, base_rva:
+    set var_map to empty map
+    set var_count to 0
+    for each ins in code:
+        set op to key "op" of ins
+        if op equals "store" or op equals "load" or op equals "addto":
+            set nm to key "arg" of ins
+            if var_map has key nm equals false:
+                add 1 to var_count
+                set vi to var_count - 1
+                set slot_rva to base_rva + vi * 8
+                set key nm of var_map to 5368709120 + slot_rva
+        if op equals "funcdef":
+            for each p in key "params" of ins:
+                if var_map has key p equals false:
+                    add 1 to var_count
+                    set vi to var_count - 1
+                    set slot_rva to base_rva + vi * 8
+                    set key p of var_map to 5368709120 + slot_rva
+    give back var_map
+
+define build_multi_exe with code:
+    set dll_specs to build_dll_specs with code
+    set imp0 to build_multi_imports with dll_specs, 32768
+    set data_rva0 to key "data_rva" of imp0
+    set var_map0 to collect_vars with code, data_rva0 + 1536
+    set jump_map to empty map
+    set tmp_map to empty map
+    set tmp_data to empty list
+    set folded0 to fold_strings with code, tmp_map, tmp_data, 0
+    set buf_va0 to 5368709120 + data_rva0 + 40
+    set native0 to emit_native_bytecode_ex with folded0, tmp_map, jump_map, var_map0, buf_va0, data_rva0, data_rva0 + 8, key "iat" of imp0, data_rva0
+
+    set strbase to 4096 + length of native0 + 16
+    set strmap to empty map
+    set strdata to empty list
+    set folded to fold_strings with code, strmap, strdata, strbase
+    set est_text to length of native0 + 16 + length of strdata
+    set text_raw to 512
+    while text_raw less_than est_text:
+        set text_raw to text_raw + 512
+    set text_tmp to text_raw + 4095
+    set text_va_pages to text_tmp / 4096
+    set idata_rva to 4096 + text_va_pages * 4096
+
+    set imp to build_multi_imports with dll_specs, idata_rva
+    set data_rva to key "data_rva" of imp
+    set var_map to collect_vars with code, data_rva + 1536
+    set buf_va to 5368709120 + data_rva + 40
+    set native to emit_native_bytecode_ex with folded, strmap, jump_map, var_map, buf_va, data_rva, data_rva + 8, key "iat" of imp, data_rva
+
+    set data to empty list
+    for each b in native:
+        emit_byte with data, b
+    emit_qword with data, 0
+    emit_qword with data, 0
+    for each b in strdata:
+        emit_byte with data, b
+    pad_to with data, text_raw
+
+    set idata to key "bytes" of imp
+    set idata_raw to 512
+    while idata_raw less_than length of idata:
+        set idata_raw to idata_raw + 512
+    pad_to with idata, idata_raw
+    set idata_vsize to idata_raw + 8192
+    set idata_tmp to idata_vsize + 4095
+    set idata_va_pages to idata_tmp / 4096
+    set img_size to idata_rva + idata_va_pages * 4096
+
+    set out to empty list
+    emit_byte with out, 77
+    emit_byte with out, 90
+    pad_to with out, 60
+    emit_dword with out, 128
+    pad_to with out, 128
+    emit_byte with out, 80
+    emit_byte with out, 69
+    emit_byte with out, 0
+    emit_byte with out, 0
+    emit_word with out, 34404
+    emit_word with out, 2
+    emit_dword with out, 0
+    emit_dword with out, 0
+    emit_dword with out, 0
+    emit_word with out, 240
+    emit_word with out, 34
+    emit_word with out, 523
+    emit_byte with out, 14
+    emit_byte with out, 0
+    emit_dword with out, text_raw
+    emit_dword with out, idata_raw
+    emit_dword with out, 0
+    emit_dword with out, 4096
+    emit_dword with out, 4096
+    emit_qword with out, 5368709120
+    emit_dword with out, 4096
+    emit_dword with out, 512
+    emit_word with out, 6
+    emit_word with out, 0
+    emit_word with out, 0
+    emit_word with out, 0
+    emit_word with out, 6
+    emit_word with out, 0
+    emit_dword with out, 0
+    emit_dword with out, img_size
+    emit_dword with out, 512
+    emit_dword with out, 0
+    emit_word with out, 3
+    emit_word with out, 0
+    emit_qword with out, 1048576
+    emit_qword with out, 4096
+    emit_qword with out, 1048576
+    emit_qword with out, 4096
+    emit_dword with out, 0
+    emit_dword with out, 16
+    repeat with di from 1 to 16:
+        if di equals 2:
+            emit_dword with out, idata_rva
+            emit_dword with out, key "idt_size" of imp
+        otherwise:
+            emit_qword with out, 0
+    set tname to 46, 116, 101, 120, 116, 0, 0, 0
+    emit_ascii with out, tname
+    emit_dword with out, text_raw
+    emit_dword with out, 4096
+    emit_dword with out, text_raw
+    emit_dword with out, 512
+    emit_dword with out, 0
+    emit_dword with out, 0
+    emit_word with out, 0
+    emit_word with out, 0
+    emit_dword with out, 3758096416
+    set iname to 46, 105, 100, 97, 116, 97, 0, 0
+    emit_ascii with out, iname
+    emit_dword with out, idata_vsize
+    emit_dword with out, idata_rva
+    emit_dword with out, idata_raw
+    emit_dword with out, 512 + text_raw
+    emit_dword with out, 0
+    emit_dword with out, 0
+    emit_word with out, 0
+    emit_word with out, 0
+    emit_dword with out, 3221225504
+    pad_to with out, 512
+    for each b in data:
+        emit_byte with out, b
+    for each b in idata:
+        emit_byte with out, b
+    give back out
+
 define build_bytecode_exe with code:
+    set use_multi to code_uses_multi_dll with code
+    if use_multi equals true:
+        give back build_multi_exe with code
     set strmap to empty map
     set strdata to empty list
     set jump_map to empty map

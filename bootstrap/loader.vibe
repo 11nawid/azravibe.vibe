@@ -1,0 +1,29 @@
+note: loader.vibe — resolves `use` module imports for the Azra-written compiler.
+use "compiler.vibe"
+
+define resolve_uses_rec with source, seen:
+    set lines to split source by "\n"
+    set out to ""
+    for each ln in lines:
+        if ln starts with "use ":
+            set parts to split ln by "\""
+            if length of parts greater_than= 2:
+                set mod_path to item 2 of parts
+                if mod_path contains ".vibe" equals false:
+                    set mod_path to mod_path + ".vibe"
+                if seen has key mod_path equals false:
+                    set key mod_path of seen to true
+                    set mod_src to read file mod_path
+                    set resolved_mod to resolve_uses_rec with mod_src, seen
+                    set out to out + resolved_mod + "\n"
+            skip next
+        set out to out + ln + "\n"
+    give back out
+
+define resolve_uses with source:
+    set seen to empty map
+    give back resolve_uses_rec with source, seen
+
+define compile_program with source:
+    set full_src to resolve_uses with source
+    give back compile_source with full_src

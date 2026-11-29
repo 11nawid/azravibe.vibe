@@ -1,5 +1,7 @@
 use "pe.vibe"
 use "native_print.vibe"
+use "native_win64.vibe"
+use "native_gui_ops.vibe"
 note: native_emit.vibe — bytecode to x64 instruction emission, written in Azra.
 
 define emit_movabs_rax with code, value:
@@ -109,24 +111,73 @@ define emit_string_concat with code, scratch_va:
     emit_byte with code, 80
 
 define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_write, iat_exit:
+    set iat_map to empty map
+    set key "GetStdHandle" of iat_map to 8256
+    set key "WriteFile" of iat_map to iat_write
+    set key "ExitProcess" of iat_map to iat_exit
+    give back emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_map, 8448
+
+define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_map, data_rva:
     set native to empty list
+    set has_gui to iat_map has key "DefWindowProcA"
+    set has_multi to length of iat_map greater_than 3
+    set rsp_frame to 40
+    if has_multi equals true:
+        set rsp_frame to 120
     emit_byte with native, 72
     emit_byte with native, 131
     emit_byte with native, 236
-    emit_byte with native, 40
+    emit_byte with native, rsp_frame
     emit_byte with native, 185
     emit_dword with native, 4294967285
-    emit_rip_call with native, 8256
-    emit_store_rip_rax with native, 8448
+    emit_rip_call with native, key "GetStdHandle" of iat_map
+    emit_store_rip_rax with native, handle_slot
+    set wndproc_rva to 0
+    if has_gui equals true:
+        emit_byte with native, 233
+        set wp_jmp to length of native
+        emit_dword with native, 0
+        set wndproc_rva to emit_wndproc with native, data_rva, iat_map
+        set after_wp to length of native
+        set wp_end to wp_jmp + 4
+        set wp_disp to after_wp - wp_end
+        set item wp_jmp + 1 of native to wp_disp modulo 256
+        set d1 to wp_disp / 256
+        set item wp_jmp + 2 of native to d1 modulo 256
+        set d2 to d1 / 256
+        set item wp_jmp + 3 of native to d2 modulo 256
+        set d3 to d2 / 256
+        set item wp_jmp + 4 of native to d3 modulo 256
     set bi to 0
     set last_push_string to false
     set tstack to empty list
     set concat_count to 0
+    set func_map to empty map
+    set func_starts to empty map
+    set str_vars to empty map
+    for each ins in code:
+        if key "op" of ins equals "funcdef":
+            set fn_nm to key "arg" of ins
+            set key fn_nm of func_map to ins
+            set fn_ad to key "addr" of ins
+            set fkey to "f" + fn_ad
+            set key fkey of func_starts to true
+            for each fp in key "params" of ins:
+                if fp equals "title" or fp equals "text":
+                    set key fp of str_vars to true
     for each ins in code:
         add 1 to bi
         set mk to "__" + bi
         set key mk of jump_map to length of native
+        set fkey to "f" + bi
+        if func_starts has key fkey:
+            emit_byte with native, 72
+            emit_byte with native, 131
+            emit_byte with native, 236
+            emit_byte with native, 120
         set op to key "op" of ins
+        if op equals "funcdef":
+            skip next
         if op equals "push":
             set v to key "arg" of ins
             set js to to json v
@@ -158,11 +209,11 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                 emit_byte with native, 73
                 emit_byte with native, 137
                 emit_byte with native, 192
-                emit_load_rip_rax with native, 8448
+                emit_load_rip_rax with native, handle_slot
                 emit_byte with native, 72
                 emit_byte with native, 137
                 emit_byte with native, 193
-                emit_rip_lea with native, 76, 13, 8456
+                emit_rip_lea with native, 76, 13, written_slot
                 emit_byte with native, 72
                 emit_byte with native, 199
                 emit_byte with native, 68
@@ -172,9 +223,9 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                 emit_byte with native, 0
                 emit_byte with native, 0
                 emit_byte with native, 0
-                emit_rip_call with native, iat_write
+                emit_rip_call with native, key "WriteFile" of iat_map
             otherwise:
-                emit_number_print with native, buffer_va, 8448, 8456, iat_write
+                emit_number_print with native, buffer_va, handle_slot, written_slot, key "WriteFile" of iat_map
             set last_push_string to false
         if op equals "eq" or op equals "neq" or op equals "lt" or op equals "lte" or op equals "gt" or op equals "gte":
             emit_byte with native, 91
@@ -225,9 +276,10 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                 if t1 equals "n" and t2 equals "s":
                     set concat_mode to "ns"
             if concat_mode not_equals "none":
+                set its_buf to data_rva + 104
                 if concat_mode equals "sn":
                     emit_byte with native, 88
-                    emit_int_to_str with native, 8560
+                    emit_int_to_str with native, its_buf
                     emit_byte with native, 80
                     emit_byte with native, 81
                 if concat_mode equals "ns":
@@ -236,7 +288,7 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                     emit_byte with native, 65
                     emit_byte with native, 89
                     emit_byte with native, 88
-                    emit_int_to_str with native, 8560
+                    emit_int_to_str with native, its_buf
                     emit_byte with native, 80
                     emit_byte with native, 81
                     emit_byte with native, 65
@@ -245,7 +297,9 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
                     emit_byte with native, 82
                 set sc_off to concat_count * 64
                 add 1 to concat_count
-                set sc_va to 5368718336 + sc_off
+                set sc_va to 5368709120 + data_rva + 768 + sc_off
+                if has_multi equals true:
+                    set sc_va to 5368709120 + data_rva + 3072 + sc_off
                 emit_string_concat with native, sc_va
                 add "s" to tstack
             otherwise:
@@ -270,6 +324,7 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
             if op equals "mul":
                 emit_byte with native, 72
                 emit_byte with native, 15
+                emit_byte with native, 175
                 emit_byte with native, 195
             emit_byte with native, 80
         if op equals "addto":
@@ -294,13 +349,89 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
             emit_store_rip_rax with native, slot_rva
         if op equals "load":
             set name to key "arg" of ins
-            set slot_va to 8448
-            if var_map has key name:
-                set slot_va to key name of var_map
-            set slot_rva to slot_va - 5368709120
-            emit_load_rip_rax with native, slot_rva
-            emit_byte with native, 80
-            add "n" to tstack
+            set empty_types to empty list
+            set handled_load to emit_gui_dispatch with native, name, empty_types, data_rva, iat_map, wndproc_rva, tstack
+            if handled_load equals false:
+                if func_map has key name:
+                    set fdef0 to key name of func_map
+                    set f_bc0 to key "addr" of fdef0
+                    set fk0 to "__" + f_bc0
+                    set f_off0 to 0
+                    if jump_map has key fk0:
+                        set f_off0 to key fk0 of jump_map
+                    emit_rel_call with native, 4096 + f_off0
+                    emit_byte with native, 80
+                    add "n" to tstack
+                otherwise:
+                    set slot_va to 8448
+                    if var_map has key name:
+                        set slot_va to key name of var_map
+                    set slot_rva to slot_va - 5368709120
+                    emit_load_rip_rax with native, slot_rva
+                    emit_byte with native, 80
+                    if str_vars has key name:
+                        emit_movabs_rax with native, 0
+                        emit_byte with native, 80
+                        add "s" to tstack
+                    otherwise:
+                        add "n" to tstack
+        if op equals "ret":
+            emit_byte with native, 88
+            emit_byte with native, 72
+            emit_byte with native, 131
+            emit_byte with native, 196
+            emit_byte with native, 120
+            emit_byte with native, 195
+        if op equals "call":
+            set cname to key "arg" of ins
+            set nargs to 0
+            if ins has key "count":
+                set nargs to key "count" of ins
+            set arg_types to empty list
+            set ai to 1
+            while ai less_than= nargs:
+                set atype to "n"
+                if length of tstack greater_than 0:
+                    set atype to last item of tstack
+                    remove item length of tstack from tstack
+                add atype to arg_types
+                add 1 to ai
+            set rev_types to empty list
+            set ri to length of arg_types
+            while ri greater_than= 1:
+                add item ri of arg_types to rev_types
+                subtract 1 from ri
+            set handled to emit_gui_dispatch with native, cname, rev_types, data_rva, iat_map, wndproc_rva, tstack
+            if handled equals false:
+                if iat_map has key cname:
+                    emit_win64_call_via_slots with native, key cname of iat_map, nargs, rev_types, data_rva + 232
+                    add "n" to tstack
+                otherwise if func_map has key cname:
+                    set fdef to key cname of func_map
+                    set fparams to key "params" of fdef
+                    set p_idx to length of fparams
+                    while p_idx greater_than= 1:
+                        set pname to item p_idx of fparams
+                        set p_va to key pname of var_map
+                        set p_rva to p_va - 5368709120
+                        set ptype to "n"
+                        if p_idx less_than= length of rev_types:
+                            set ptype to item p_idx of rev_types
+                        if ptype equals "s":
+                            emit_byte with native, 88
+                            emit_byte with native, 88
+                        otherwise:
+                            emit_byte with native, 88
+                        emit_store_rip_rax with native, p_rva
+                        subtract 1 from p_idx
+                    set f_bc to key "addr" of fdef
+                    set fk to "__" + f_bc
+                    set f_off to 0
+                    if jump_map has key fk:
+                        set f_off to key fk of jump_map
+                    emit_rel_call with native, 4096 + f_off
+                    emit_byte with native, 80
+                    add "n" to tstack
         if op equals "jmp" or op equals "jf":
             set target_bc to key "arg" of ins
             set tk to "__" + target_bc
@@ -319,13 +450,13 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
     set last_bc to bi + 1
     set final_key to "__" + last_bc
     set key final_key of jump_map to length of native
-    emit_byte with native, 49
-    emit_byte with native, 201
-    emit_rip_call with native, iat_exit
     emit_byte with native, 72
     emit_byte with native, 131
-    emit_byte with native, 196
-    emit_byte with native, 40
+    emit_byte with native, 228
+    emit_byte with native, 240
+    emit_byte with native, 49
+    emit_byte with native, 201
+    emit_rip_call with native, key "ExitProcess" of iat_map
     emit_byte with native, 195
     give back native
 

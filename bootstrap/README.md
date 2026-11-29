@@ -96,10 +96,25 @@ say x` compiles to an EXE that prints `17` (`variables_native.vibe`).
 `protect.vibe` adds HMAC-SHA256 integrity + base64url obfuscation to bytecode
 bundles. See `SECURITY.md` for the honest limits.
 
-Round 3 (native Windows GUI, Studio, Player) has not started yet.
+The native GUI round is implemented and verified locally. `loader.vibe`
+resolves `use` modules, `pe_imports.vibe` / `native_win64.vibe` provide a
+multi-DLL Win32 import table and host-call ABI, and `std/nativegui.vibe`,
+`std/nativegui_draw.vibe` and `std/nativegui_layout.vibe` give users a native
+GUI app framework written only in `.vibe`.
 
-Rounds 2 and 3 (native code emitter / PE / native Windows GUI) have not
-started.
+Verified locally:
+
+- `bootstrap/tests/gui_native.vibe` — GUI PE generation passes.
+- `bootstrap/tests/gui_framework_native.vibe` — framework example EXEs build.
+- Compiled `bootstrap/tests/gui_auto_probe.vibe` runs as a real Win32 window,
+  prints `GUI_WINDOW_OK` and `GUI_EXIT`, and exits 0.
+- `examples/native_counter.vibe` builds a 9216-byte EXE whose real window title
+  is `Azra Native Counter`.
+- `examples/native_canvas.vibe` builds a 10752-byte EXE whose real window title
+  is `Azra Native Canvas`.
+
+Studio and Player are separate projects and are not part of this repository.
+No project file or wrapper EXE is required for GUI apps.
 
 ## Run it
 
@@ -112,19 +127,18 @@ azra run bootstrap/tests/self_test.vibe
 
 `azra.exe` here is only the bootstrap host that runs the first Azra compiler.
 
-## Roadmap to a fully native, self-hosted language
+## Roadmap status
 
-1. **Compiler (in progress)** — complete the subset: user functions, lists,
-   maps, modules, string helpers.
-2. **Self-hosting** — compile `compiler.vibe` with itself and run the resulting
-   bytecode on `vm.vibe`; the Rust implementation is no longer needed to build
-   the compiler.
-3. **Native code emitter** — an Azra-written emitter that turns bytecode into
-   a standalone executable (PE/ELF) with a minimal Azra-written runtime, so
-   `azra build` no longer depends on a Rust-generated exe.
-4. **Native UI** — an Azra-written window/widget layer on top of OS APIs, with
-   no browser, HTML or CSS.
-5. **Tooling** — formatter, LSP and package manager rewritten in Azra.
+1. **Compiler** — complete enough to compile its own source and to compile the
+   native test apps. Some features remain for the general VM.
+2. **Self-hosting** — complete; the fixed point passes.
+3. **Native code emitter** — working for the supported bytecode subset,
+   including console output, variables, arithmetic, branches, string handling
+   and Win32 host calls.
+4. **Native UI for user apps** — working framework with real Win32 windows,
+   widgets, drawing, menus, dialogs and event loops, written in `.vibe`.
+5. **Tooling** — formatter, LSP and package manager are still in `src/` and
+   have not been rewritten in Azra.
 
-The `azra-app/` folder contains a real app already built with the current
-self-hosted pipeline: `app.vibe` + `build.vibe` + generated `app.azb`.
+`azra-app/` was a temporary test app and is intentionally not used. GUI test
+apps are single `.vibe` source files under `bootstrap/tests/` and `examples/`.

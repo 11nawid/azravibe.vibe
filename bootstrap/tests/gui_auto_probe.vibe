@@ -1,0 +1,20 @@
+set hwnd to gui_init with "Azra Native GUI Test", 420, 260
+set lbl to gui_label with "Waiting for timer...", 20, 20, 300, 24
+set box to gui_input with "Azra", 20, 55, 200, 26
+set btn to gui_button with "Click", 20, 95, 100, 30
+set t to gui_timer with 1, 150
+set running to 1
+while running equals 1:
+    set ev to gui_poll
+    if ev equals 1:
+        set cid to gui_event_id
+        if cid equals btn:
+            set txt to gui_get_text with box
+            set r to gui_set_text with lbl, txt
+    if ev equals 4:
+        set r to gui_set_text with lbl, "Timer OK"
+        say "GUI_WINDOW_OK"
+        set c to gui_close
+    if ev equals 3:
+        say "GUI_EXIT"
+        set running to 0
