@@ -42,7 +42,7 @@ define cli_test:
     say "test programs compiled:", passed
 
 define cli_args with:
-    give back cli args with
+    give back get_argv with
 
 define main with argv:
     set count to length of argv

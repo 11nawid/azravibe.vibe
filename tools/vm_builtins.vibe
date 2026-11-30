@@ -59,7 +59,7 @@ define vm_init_names:
     set h_sqrt to host_lit with "sqrt"
     set h_magnitude to host_lit with "magnitude"
     set h_normalize to host_lit with "normalize"
-    set h_cli_args to host_lit with "cli args"
+    set h_cli_args to host_lit with "get_argv"
     give back 0
 
 define vm_char_str with c:

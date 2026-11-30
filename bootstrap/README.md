@@ -236,7 +236,8 @@ Two further issues were found in a second pass:
   emit `idata_rva - 4096` as the `.text` VirtualSize, and the CLI builder leaves
   two pages of slack so the second emission pass cannot grow `.text` into
   `.idata`. The native CLI PE now **loads** on Windows; it still faults later
-  in the VM.
+  in the VM. The CLI argv builtin was renamed to the single identifier
+  `get_argv` so the self-hosted parser emits an actual `call` for it.
 
 Verification after the fixes: `bootstrap/tests/selfhost.vibe` passes with a
 new fixed point of **3848 instructions**, and every native-codegen test
