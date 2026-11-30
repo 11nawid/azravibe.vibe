@@ -1,0 +1,234 @@
+note: vm_builtins.vibe - builtins for the Azra-written native VM.
+note: All functions use only the numeric codegen subset.
+
+set ARG_BASE to 0
+set h_length to 0
+set h_item to 0
+set h_key to 0
+set h_join to 0
+set h_split to 0
+set h_replace to 0
+set h_uppercase to 0
+set h_lowercase to 0
+set h_trim to 0
+set h_empty_list to 0
+set h_empty_map to 0
+set h_to_json to 0
+set h_parse_json to 0
+set h_read_file to 0
+set h_file_exists to 0
+set h_keys to 0
+set h_min to 0
+set h_max to 0
+set h_current_time to 0
+set h_random to 0
+set h_abs to 0
+set h_round to 0
+set h_floor to 0
+set h_ceil to 0
+set h_sqrt to 0
+set h_magnitude to 0
+set h_normalize to 0
+set h_cli_args to 0
+
+define vm_init_names:
+    set h_length to host_lit with "length"
+    set h_item to host_lit with "item"
+    set h_key to host_lit with "key"
+    set h_join to host_lit with "join"
+    set h_split to host_lit with "split"
+    set h_replace to host_lit with "replace"
+    set h_uppercase to host_lit with "uppercase"
+    set h_lowercase to host_lit with "lowercase"
+    set h_trim to host_lit with "trim"
+    set h_empty_list to host_lit with "empty list"
+    set h_empty_map to host_lit with "empty map"
+    set h_to_json to host_lit with "to json"
+    set h_parse_json to host_lit with "parse json"
+    set h_read_file to host_lit with "read file"
+    set h_file_exists to host_lit with "file exists"
+    set h_keys to host_lit with "keys of"
+    set h_min to host_lit with "min"
+    set h_max to host_lit with "max"
+    set h_current_time to host_lit with "current time"
+    set h_random to host_lit with "random decimal"
+    set h_abs to host_lit with "abs"
+    set h_round to host_lit with "round"
+    set h_floor to host_lit with "floor"
+    set h_ceil to host_lit with "ceil"
+    set h_sqrt to host_lit with "sqrt"
+    set h_magnitude to host_lit with "magnitude"
+    set h_normalize to host_lit with "normalize"
+    set h_cli_args to host_lit with "cli args"
+    give back 0
+
+define vm_char_str with c:
+    set p to host_new with 2
+    set ignored_result to host_poke with p, c
+    give back p
+
+define vm_list_count with p:
+    give back host_peek with p
+
+define vm_list_item with p, i:
+    give back host_peek with p + i * 8
+
+define vm_length with args, n:
+    set v to host_peek with args
+    set t to vm_tag with v
+    if t equals 1:
+        set h to vm_payload with v
+        set n to host_str_len with h
+        give back vm_num with n
+    if t equals 3:
+        set p to vm_payload with v
+        set n to vm_list_count with p
+        give back vm_num with n
+    if t equals 4:
+        set p to vm_payload with v
+        set n to vm_list_count with p
+        give back vm_num with n
+    give back vm_num with 0
+
+define vm_item with args, n:
+    set idx to host_peek with args
+    set lst to host_peek with args + 8
+    set i to vm_payload with idx
+    if i less_than 1:
+        give back vm_null with
+    set p to vm_payload with lst
+    give back vm_list_item with p, i
+
+define vm_key with args, n:
+    set kp to host_peek with args
+    set mp to host_peek with args + 8
+    set m to vm_payload with mp
+    set cnt to vm_list_count with m
+    set kh to vm_payload with kp
+    set i to 0
+    while i less_than cnt:
+        set at to m + 16 + i * 16
+        set keyh to host_peek with at
+        set eqv to host_str_eq with kh, keyh
+        if eqv equals 0:
+            give back host_peek with at + 8
+        add 1 to i
+    give back vm_null with
+
+define vm_empty_list:
+    set p to host_new with 264
+    set ignored_result to host_poke with p, 0
+    give back vm_new with 3, p
+
+define vm_empty_map:
+    set p to host_new with 272
+    set ignored_result to host_poke with p, 0
+    give back vm_new with 4, p
+
+define vm_upper with args, n:
+    set v to host_peek with args
+    set h to vm_payload with v
+    set len to host_str_len with h
+    set out to host_new with len + 1
+    set i to 0
+    while i less_than len:
+        set c to host_str_char with h, i + 1
+        if c greater_than 96:
+            if c less_than 123:
+                subtract 32 from c
+        set ignored_result to host_poke with out + i, c
+        add 1 to i
+    memset with out + len, 0, 1
+    give back vm_str with out
+
+define vm_lower with args, n:
+    set v to host_peek with args
+    set h to vm_payload with v
+    set len to host_str_len with h
+    set out to host_new with len + 1
+    set i to 0
+    while i less_than len:
+        set c to host_str_char with h, i + 1
+        if c greater_than 64:
+            if c less_than 91:
+                add 32 to c
+        set ignored_result to host_poke with out + i, c
+        add 1 to i
+    memset with out + len, 0, 1
+    give back vm_str with out
+
+define vm_trim with args, n:
+    set v to host_peek with args
+    set h to vm_payload with v
+    set len to host_str_len with h
+    set first to 0
+    while first less_than len:
+        set c to host_str_char with h, first + 1
+        if c equals 32:
+            add 1 to first
+            skip next
+        stop loop
+    set last to len
+    while last greater_than first:
+        set c to host_str_char with h, last
+        if c equals 32:
+            subtract 1 from last
+            skip next
+        stop loop
+    set cnt to last - first
+    if cnt less_than 1:
+        give back vm_str with host_lit with ""
+    give back vm_str with host_str_slice with h, first + 1, cnt
+
+define vm_split with args, n:
+    set v to host_peek with args
+    set d to host_peek with args + 8
+    set h to vm_payload with v
+    set sep to vm_payload with d
+    set out to vm_empty_list with
+    set lp to vm_payload with out
+    set seplen to host_str_len with sep
+    if seplen less_than 1:
+        give back out
+    set start to 1
+    set found to host_str_find with h, sep
+    while found greater_than 0:
+        set piece to host_str_slice with h, start, found - start
+        set pv to vm_str with piece
+        set cnt to vm_list_count with lp
+        set ignored_result to host_poke with lp + 8 + cnt * 8, pv
+        set ignored_result to host_poke with lp, cnt + 1
+        set start to found + seplen
+        set found to host_str_find with h + start - 1, sep
+        if found greater_than 0:
+            add start - 1 to found
+    set restlen to host_str_len with h - start + 1
+    set rest to host_str_slice with h, start, restlen
+    set rv to vm_str with rest
+    set cnt to vm_list_count with lp
+    set ignored_result to host_poke with lp + 8 + cnt * 8, rv
+    set ignored_result to host_poke with lp, cnt + 1
+    give back out
+
+define vm_join with args, n:
+    set v to host_peek with args
+    set d to host_peek with args + 8
+    set lp to vm_payload with v
+    set sep to vm_payload with d
+    set cnt to vm_list_count with lp
+    set out to host_lit with ""
+    set i to 0
+    while i less_than cnt:
+        if i greater_than 0:
+            set out to host_str_concat with out, sep
+        set item to host_peek with lp + 8 + i * 8
+        set t to vm_tag with item
+        if t equals 1:
+            set s to vm_payload with item
+            set out to host_str_concat with out, s
+        if t equals 0:
+            set num to vm_payload with item
+            set ns to host_num_to_str with num
+            set out to host_str_concat with out, ns
+        add 1 to i
+    give back vm_str with out

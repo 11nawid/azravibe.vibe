@@ -11,12 +11,15 @@ define emit_cstr with out, text:
 
 define win32_dll_map:
     set m to empty map
-    set k_funcs to "GetStdHandle", "WriteFile", "ExitProcess", "GetModuleHandleA", "GetTickCount64", "Sleep"
+    set k_funcs to "GetStdHandle", "WriteFile", "ExitProcess", "GetModuleHandleA", "GetTickCount64", "Sleep", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "SetFilePointer", "GetCommandLineA", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess"
     for each fn in k_funcs:
         set key fn of m to "kernel32.dll"
     set u_funcs to "MessageBoxA", "RegisterClassExA", "CreateWindowExA", "ShowWindow", "UpdateWindow", "GetMessageA", "PeekMessageA", "TranslateMessage", "DispatchMessageA", "DefWindowProcA", "PostQuitMessage", "PostMessageA", "DestroyWindow", "LoadCursorA", "SetWindowTextA", "GetWindowTextA", "SetTimer", "KillTimer", "BeginPaint", "EndPaint", "FillRect", "InvalidateRect", "CreateMenu", "CreatePopupMenu", "AppendMenuA", "SetMenu"
     for each fn in u_funcs:
         set key fn of m to "user32.dll"
+    set c_runtime_funcs to "memcpy", "memcmp", "strlen", "strchr", "strstr", "atoi", "sprintf", "memset"
+    for each fn in c_runtime_funcs:
+        set key fn of m to "msvcrt.dll"
     set g_funcs to "CreateSolidBrush", "CreatePen", "SelectObject", "DeleteObject", "Rectangle", "Ellipse", "MoveToEx", "LineTo", "TextOutA", "SetTextColor", "SetBkMode"
     for each fn in g_funcs:
         set key fn of m to "gdi32.dll"
@@ -65,7 +68,7 @@ define build_dll_specs with code:
                 add fn to wanted_list
 
     set by_dll to empty map
-    set dll_order to "kernel32.dll", "user32.dll", "gdi32.dll", "comdlg32.dll"
+    set dll_order to "kernel32.dll", "user32.dll", "gdi32.dll", "comdlg32.dll", "msvcrt.dll"
     for each d in dll_order:
         set key d of by_dll to empty list
     for each fn in wanted_list:

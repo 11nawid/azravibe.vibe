@@ -1,0 +1,429 @@
+note: azra_vm.vibe - the Azra-written bytecode VM for the native CLI.
+note: Runs on the numeric subset emitted by bootstrap/codegen.vibe.
+
+define vm_div with a, b:
+    set q to 0
+    set r to a
+    while r greater_than= b:
+        subtract b from r
+        add 1 to q
+    give back q
+
+define vm_mod with a, b:
+    set r to a
+    while r greater_than= b:
+        subtract b from r
+    give back r
+
+define vm_to_string with v:
+    set t to vm_tag with v
+    set p to vm_payload with v
+    if t equals 1:
+        give back p
+    if t equals 0:
+        give back host_num_to_str with p
+    if t equals 2:
+        if p equals 1:
+            give back host_lit with "true"
+        give back host_lit with "false"
+    if t equals 5:
+        give back host_lit with "null"
+    give back vm_to_json with v
+
+define vm_print with v:
+    set h to vm_to_string with v
+    set ignored_result to host_say with h
+
+define vm_call_builtin with h, n:
+    if h equals h_length:
+        give back vm_length with ARG_BASE, n
+    if h equals h_item:
+        give back vm_item with ARG_BASE, n
+    if h equals h_key:
+        give back vm_key with ARG_BASE, n
+    if h equals h_join:
+        give back vm_join with ARG_BASE, n
+    if h equals h_split:
+        give back vm_split with ARG_BASE, n
+    if h equals h_replace:
+        give back vm_replace with ARG_BASE, n
+    if h equals h_uppercase:
+        give back vm_upper with ARG_BASE, n
+    if h equals h_lowercase:
+        give back vm_lower with ARG_BASE, n
+    if h equals h_trim:
+        give back vm_trim with ARG_BASE, n
+    if h equals h_empty_list:
+        give back vm_empty_list with
+    if h equals h_empty_map:
+        give back vm_empty_map with
+    if h equals h_to_json:
+        set v to host_peek with ARG_BASE
+        set ignored_result to vm_push_json with v
+    if h equals h_parse_json:
+        set v to host_peek with ARG_BASE
+        set s to vm_payload with v
+        give back vm_parse_json with s
+    if h equals h_read_file:
+        set v to host_peek with ARG_BASE
+        set s to vm_payload with v
+        set f to host_read_bytes with s
+        give back vm_str with f
+    if h equals h_file_exists:
+        set v to host_peek with ARG_BASE
+        set s to vm_payload with v
+        set e to host_file_exists with s
+        give back vm_bool with e
+    if h equals h_keys:
+        set v to host_peek with ARG_BASE
+        set m to vm_payload with v
+        set out to vm_empty_list with
+        set lp to vm_payload with out
+        set cnt to vm_list_count with m
+        set i to 0
+        while i less_than cnt:
+            set at to m + 16 + i * 16
+            set kh to host_peek with at
+            set kv to vm_str with kh
+            set ignored_result to host_poke with lp + 8 + i * 8, kv
+            add 1 to i
+        set ignored_result to host_poke with lp, cnt
+        give back out
+    if h equals h_min:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        set bp to host_peek with ARG_BASE + 8
+        set b to vm_payload with bp
+        if a less_than b:
+            give back vm_num with a
+        give back vm_num with b
+    if h equals h_max:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        set bp to host_peek with ARG_BASE + 8
+        set b to vm_payload with bp
+        if a greater_than b:
+            give back vm_num with a
+        give back vm_num with b
+    if h equals h_current_time:
+        give back vm_num with 0
+    if h equals h_random:
+        give back vm_num with 0
+    if h equals h_abs:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        if a less_than 0:
+            set a to 0 - a
+        give back vm_num with a
+    if h equals h_round:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        give back vm_num with a
+    if h equals h_floor:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        give back vm_num with a
+    if h equals h_ceil:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        give back vm_num with a
+    if h equals h_sqrt:
+        set ap to host_peek with ARG_BASE
+        set a to vm_payload with ap
+        give back vm_num with a
+    if h equals h_cli_args:
+        give back vm_cli_args with
+    give back vm_null with
+
+define vm_bnum with a, b, op:
+    set x to vm_payload with a
+    set y to vm_payload with b
+    if op equals 4:
+        give back vm_num with x + y
+    if op equals 5:
+        give back vm_num with x - y
+    if op equals 6:
+        give back vm_num with x * y
+    if op equals 7:
+        set q to vm_div with x, y
+        give back vm_num with q
+    if op equals 8:
+        set r to vm_mod with x, y
+        give back vm_num with r
+    give back vm_null with
+
+define vm_bcmp with a, b, op:
+    set x to vm_payload with a
+    set y to vm_payload with b
+    set t to vm_tag with a
+    if t equals 1:
+        set e to host_str_eq with x, y
+        set x to e
+        set y to 0
+    if op equals 9:
+        give back vm_bool with x equals y
+    if op equals 10:
+        give back vm_bool with x not_equals y
+    if op equals 11:
+        give back vm_bool with x less_than y
+    if op equals 12:
+        give back vm_bool with x less_than= y
+    if op equals 13:
+        give back vm_bool with x greater_than y
+    if op equals 14:
+        give back vm_bool with x greater_than= y
+    give back vm_bool with 0
+
+define vm_execute:
+    set vm_pc to 1
+    set vm_running to 1
+    while vm_running equals 1:
+        set pc0 to vm_pc - 1
+        set base to CODE_BASE + pc0 * 48
+        set op to host_peek with base
+        set arg to host_peek with base + 8
+        set cnt to host_peek with base + 16
+        set addr to host_peek with base + 24
+        set params to host_peek with base + 32
+        set extra to host_peek with base + 40
+        if vm_pc greater_than CODE_LEN:
+            set vm_running to 0
+            skip next
+        if op equals 1:
+            if extra equals 1:
+                set ignored_result to vm_push_str with STR_POOL_VA + arg
+            otherwise:
+                if extra equals 2:
+                    set ignored_result to vm_push_bool with arg
+                otherwise:
+                    set ignored_result to vm_push_num with arg
+        if op equals 2:
+            set v to vm_env_get with STR_POOL_VA + arg
+            if v equals 0:
+                set v to vm_null with
+            set ignored_result to vm_push with v
+        if op equals 3:
+            set v to vm_pop
+            set ignored_result to vm_env_set with STR_POOL_VA + arg, v
+        if op equals 4:
+            set b to vm_pop
+            set a to vm_pop
+            set ta to vm_tag with a
+            if ta equals 1:
+                set sa to vm_payload with a
+                set sb to vm_to_string with b
+                set sh to host_str_concat with sa, sb
+                set ignored_result to vm_push_str with sh
+            otherwise:
+                set r to vm_bnum with a, b, op
+                set ignored_result to vm_push with r
+        if op equals 5:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bnum with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 6:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bnum with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 7:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bnum with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 8:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bnum with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 9:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 10:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 11:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 12:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 13:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 14:
+            set b to vm_pop
+            set a to vm_pop
+            set r to vm_bcmp with a, b, op
+            set ignored_result to vm_push with r
+        if op equals 15:
+            set v to vm_pop
+            set t to vm_tag with v
+            set p to vm_payload with v
+            if t equals 0:
+                if p equals 0:
+                    set ignored_result to vm_push_bool with 1
+                otherwise:
+                    set ignored_result to vm_push_bool with 0
+            otherwise:
+                set ignored_result to vm_push_bool with 0
+        if op equals 16:
+            set v to vm_pop
+            set t to vm_tag with v
+            if t equals 0:
+                set p to 0 - vm_payload with v
+                set ignored_result to vm_push_num with p
+            otherwise:
+                set ignored_result to vm_push with v
+        if op equals 17:
+            set v to vm_pop
+            set t to vm_tag with v
+            if t equals 2:
+                if vm_payload with v equals 0:
+                    set vm_pc to arg
+                    skip next
+            add 1 to vm_pc
+            skip next
+        if op equals 18:
+            set vm_pc to arg
+            skip next
+        if op equals 19:
+            set v to vm_pop
+            set sym to STR_POOL_VA + arg
+            set name to vm_env_get with sym
+            set cur to vm_payload with name
+            set t to vm_tag with v
+            if t equals 0:
+                add vm_payload with v to cur
+                set ignored_result to vm_env_set with sym, vm_num with cur
+            otherwise:
+                set s to vm_to_string with v
+                set cur to host_str_concat with cur, s
+                set ignored_result to vm_env_set with sym, vm_str with cur
+        if op equals 20:
+            set idx to vm_pop
+            set lst to vm_pop
+            set p to vm_payload with lst
+            set i to vm_payload with idx
+            set cnt to vm_list_count with p
+            set k to i + 1
+            while k less_than cnt:
+                set v to host_peek with p + 8 + k * 8
+                set k0 to k - 1
+                set ignored_result to host_poke with p + 8 + k0 * 8, v
+                add 1 to k
+            set ignored_result to host_poke with p, cnt - 1
+        if op equals 21:
+            set data to vm_pop
+            set s to vm_to_string with data
+            set ignored_result to host_write_bytes with STR_POOL_VA + arg, s
+        if op equals 22:
+            set out to vm_empty_list with
+            set lp to vm_payload with out
+            set i to 0
+            while i less_than cnt:
+                set v to vm_pop
+                set ignored_result to host_poke with lp + 8 + i * 8, v
+                add 1 to i
+            set ignored_result to host_poke with lp, cnt
+            set ignored_result to vm_push with out
+        if op equals 23:
+            set v to vm_pop
+            set ignored_result to vm_print with v
+        if op equals 24:
+            set pp_va to 0
+            if params greater_than 0:
+                set pp_va to PARAM_POOL_VA + params - 1
+            set ignored_result to vm_func_set with STR_POOL_VA + arg, addr, pp_va
+        if op equals 25:
+            set k to vm_pop
+            set m to vm_pop
+            set v to vm_pop
+            set mp to vm_payload with m
+            set cnt to vm_list_count with mp
+            set kh to vm_payload with k
+            set at to mp + 16 + cnt * 16
+            set ignored_result to host_poke with at, kh
+            set ignored_result to host_poke with at + 8, v
+            set ignored_result to host_poke with mp, cnt + 1
+        if op equals 26:
+            set sym to STR_POOL_VA + arg
+            set i to 0
+            while i less_than cnt:
+                set v to vm_pop
+                set ignored_result to host_poke with ARG_BASE + i * 8, v
+                add 1 to i
+            set fn to vm_func_find with sym
+            if fn greater_than 0:
+                set fa to host_peek with fn + 8
+                set pp to host_peek with fn + 16
+                set saved to env_count
+                set j to 0
+                while j less_than cnt:
+                    set pn to STR_POOL_VA + host_peek with pp + j * 8
+                    set pv to host_peek with ARG_BASE + j * 8
+                    set ignored_result to vm_env_set with pn, pv
+                    add 1 to j
+                set ignored_result to vm_frame_push with vm_pc + 1, saved
+                set vm_pc to fa
+                skip next
+            set r to vm_call_builtin with sym, cnt
+            set ignored_result to vm_push with r
+        if op equals 27:
+            set r to vm_pop
+            if frame_ptr greater_than 0:
+                set rp to vm_frame_pop
+                set ignored_result to vm_push with r
+                set vm_pc to rp
+                skip next
+            set vm_running to 0
+        if op equals 28:
+            set b to vm_pop
+            set a to vm_pop
+            set h to vm_payload with a
+            set s to vm_payload with b
+            set pos to host_str_find with h, s
+            if pos greater_than 0:
+                set ignored_result to vm_push_bool with 1
+            otherwise:
+                set ignored_result to vm_push_bool with 0
+        if op equals 29:
+            set b to vm_pop
+            set a to vm_pop
+            set h to vm_payload with a
+            set s to vm_payload with b
+            set pos to host_str_find with h, s
+            if pos equals 1:
+                set ignored_result to vm_push_bool with 1
+            otherwise:
+                set ignored_result to vm_push_bool with 0
+        add 1 to vm_pc
+
+define vm_boot:
+    set IMG_BASE to host_base with
+    set CODE_BASE to IMG_BASE + CODE_RVA
+    set STACK_BASE to IMG_BASE + STACK_RVA
+    set ENV_BASE to IMG_BASE + ENV_RVA
+    set FUNC_BASE to IMG_BASE + FUNC_RVA
+    set FRAME_BASE to IMG_BASE + FRAME_RVA
+    set ARG_BASE to IMG_BASE + ARG_RVA
+    set HEAP_VA to IMG_BASE + HEAP_RVA
+    set SCRATCH to IMG_BASE + SCRATCH_RVA
+    set STR_POOL_VA to IMG_BASE + STR_POOL_RVA
+    set PARAM_POOL_VA to IMG_BASE + PARAM_POOL_RVA
+    set ignored_result to vm_init_names with
+    set ignored_result to vm_fix_names with
+    set ignored_result to vm_execute with
+
+set ignored_result to vm_boot with

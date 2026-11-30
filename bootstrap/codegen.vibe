@@ -139,25 +139,42 @@ define build_console_exe with message:
         emit_byte with out, b
     give back out
 
+set cli_data_size to 0
+
 define collect_vars with code, base_rva:
     set var_map to empty map
     set var_count to 0
+    set fn_at to empty map
     for each ins in code:
+        if key "op" of ins equals "funcdef":
+            set ad to key "addr" of ins
+            set ak to to json ad
+            set key ak of fn_at to key "arg" of ins
+            for each p in key "params" of ins:
+                set full to key "arg" of ins + "." + p
+                if var_map has key full equals false:
+                    add 1 to var_count
+                    set vi2 to var_count - 1
+                    set slot_rva to base_rva + vi2 * 8
+                    set key full of var_map to 5368709120 + slot_rva
+    set ci to 0
+    set cur_fn to ""
+    for each ins in code:
+        add 1 to ci
+        set ck to to json ci
+        if fn_at has key ck:
+            set cur_fn to key ck of fn_at
         set op to key "op" of ins
         if op equals "store" or op equals "load" or op equals "addto":
             set nm to key "arg" of ins
-            if var_map has key nm equals false:
+            set full to nm
+            if cur_fn not_equals "":
+                set full to cur_fn + "." + nm
+            if var_map has key full equals false:
                 add 1 to var_count
-                set vi to var_count - 1
-                set slot_rva to base_rva + vi * 8
-                set key nm of var_map to 5368709120 + slot_rva
-        if op equals "funcdef":
-            for each p in key "params" of ins:
-                if var_map has key p equals false:
-                    add 1 to var_count
-                    set vi to var_count - 1
-                    set slot_rva to base_rva + vi * 8
-                    set key p of var_map to 5368709120 + slot_rva
+                set vi2 to var_count - 1
+                set slot_rva to base_rva + vi2 * 8
+                set key full of var_map to 5368709120 + slot_rva
     give back var_map
 
 define build_multi_exe with code:
@@ -204,7 +221,7 @@ define build_multi_exe with code:
     while idata_raw less_than length of idata:
         set idata_raw to idata_raw + 512
     pad_to with idata, idata_raw
-    set idata_vsize to idata_raw + 8192
+    set idata_vsize to idata_raw + 8192 + cli_data_size
     set idata_tmp to idata_vsize + 4095
     set idata_va_pages to idata_tmp / 4096
     set img_size to idata_rva + idata_va_pages * 4096
@@ -294,31 +311,24 @@ define build_bytecode_exe with code:
     set use_multi to code_uses_multi_dll with code
     if use_multi equals true:
         give back build_multi_exe with code
+    note: the fixed-idata console layout only fits small programs; larger
+    note: programs use the relocatable multi-DLL PE builder.
+    if length of code greater_than 200:
+        give back build_multi_exe with code
     set strmap to empty map
     set strdata to empty list
     set jump_map to empty map
-    set var_map to empty map
-    set var_count to 0
-    for each ins in code:
-        set op to key "op" of ins
-        if op equals "store" or op equals "load":
-            set nm to key "arg" of ins
-            set known_var to var_map has key nm
-            if known_var equals false:
-                add 1 to var_count
-                set vi to var_count - 1
-                set slot_rva to 8640 + vi * 8
-                set key nm of var_map to 5368709120 + slot_rva
+    set var_map to collect_vars with code, 8640
     set buffer_va to 5368717608
     set tmp_map to empty map
     set tmp_data to empty list
     set folded0 to fold_strings with code, tmp_map, tmp_data, 0
-    set native0 to emit_native_bytecode with folded0, tmp_map, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
+    set native0 to emit_native_bytecode with folded0, tmp_map, jump_map, var_map, buffer_va, 8448, 8456, 8264, 8272
     set strbase to 4096 + length of native0 + 16
     set strmap to empty map
     set strdata to empty list
     set folded to fold_strings with code, strmap, strdata, strbase
-    set native to emit_native_bytecode with folded, strmap, jump_map, var_map, buffer_va, 5368717568, 5368717576, 8264, 8272
+    set native to emit_native_bytecode with folded, strmap, jump_map, var_map, buffer_va, 8448, 8456, 8264, 8272
     set data to empty list
     for each b in native:
         emit_byte with data, b
@@ -411,3 +421,4 @@ define build_bytecode_exe with code:
     for each b in idata:
         emit_byte with out, b
     give back out
+

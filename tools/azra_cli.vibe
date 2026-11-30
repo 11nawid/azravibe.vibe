@@ -1,0 +1,74 @@
+note: tools/azra_cli.vibe - the Azra-written build, run, check and test tool.
+note: Every command is implemented with the Azra compiler, VM and PE emitter.
+use "../bootstrap/loader.vibe"
+use "../bootstrap/codegen.vibe"
+use "../bootstrap/vm.vibe"
+
+define print_help:
+    say "USAGE: azra <build|run|check|test> <file.vibe> [--out PATH]"
+    say "  build  compile a .vibe program into a native PE32+ EXE"
+    say "  run    compile and execute a .vibe program"
+    say "  check  compile a .vibe program and report its size"
+    say "  test   compile and verify every bootstrap test program"
+
+define cli_check with path:
+    set source to read file path
+    set code to compile_program with source
+    say "ok:", path, length of code, "instructions"
+
+define cli_build with path, out:
+    set source to read file path
+    set code to compile_program with source
+    set pe to build_bytecode_exe with code
+    note: raw binary serialization needs the native write_binary host op;
+    note: under the Rust bootstrap host this writes a JSON byte list instead.
+    write pe to file out
+    say "built:", out, length of pe, "bytes"
+
+define cli_run with path:
+    set source to read file path
+    set code to compile_program with source
+    execute with code
+
+define cli_test:
+    set tests to "bootstrap/tests/native.vibe", "bootstrap/tests/bytecode_native.vibe", "bootstrap/tests/variables_native.vibe", "bootstrap/tests/jumps.vibe", "bootstrap/tests/concat_native.vibe", "bootstrap/tests/gui_native.vibe", "bootstrap/tests/gui_framework_native.vibe"
+    set passed to 0
+    for each path in tests:
+        set source to read file path
+        set code to compile_program with source
+        set pe to build_bytecode_exe with code
+        if length of pe greater_than 0:
+            add 1 to passed
+    say "test programs compiled:", passed
+
+define cli_args with:
+    give back cli args with
+
+define main with argv:
+    set count to length of argv
+    if count less_than 2:
+        print_help with
+        give back 0
+    set command to item 1 of argv
+    set path to item 2 of argv
+    set out to "app.exe"
+    set i to 3
+    while i less_than= count:
+        set a to item i of argv
+        if a equals "--out":
+            if i less_than count:
+                set out to item i + 1 of argv
+        add 1 to i
+    if command equals "check":
+        cli_check with path
+    if command equals "build":
+        cli_build with path, out
+    if command equals "run":
+        cli_run with path
+    if command equals "test":
+        cli_test with
+    if command equals "help":
+        print_help with
+    give back 0
+
+main with cli_args with

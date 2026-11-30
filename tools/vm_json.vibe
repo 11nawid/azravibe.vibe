@@ -1,0 +1,108 @@
+note: vm_json.vibe - JSON codec for the Azra-written native VM.
+note: Uses only the numeric codegen subset.
+
+define vm_json_escape with h:
+    set len to host_str_len with h
+    set out to host_lit with ""
+    set i to 0
+    while i less_than len:
+        set c to host_str_char with h, i + 1
+        if c equals 34:
+            set out to host_str_concat with out, "\\\""
+        otherwise:
+            if c equals 92:
+                set out to host_str_concat with out, "\\\\"
+            otherwise:
+                if c equals 10:
+                    set out to host_str_concat with out, "\\n"
+                otherwise:
+                    set one to vm_char_str with c
+                    set out to host_str_concat with out, one
+        add 1 to i
+    give back out
+
+define vm_to_json with v:
+    set t to vm_tag with v
+    set p to vm_payload with v
+    if t equals 0:
+        give back host_num_to_str with p
+    if t equals 2:
+        if p equals 1:
+            give back host_lit with "true"
+        give back host_lit with "false"
+    if t equals 5:
+        give back host_lit with "null"
+    if t equals 1:
+        set e to vm_json_escape with p
+        set q to host_lit with "\""
+        set a to host_str_concat with q, e
+        set b to host_str_concat with a, q
+        give back b
+    if t equals 3:
+        set cnt to vm_list_count with p
+        set out to host_lit with "["
+        set i to 0
+        while i less_than cnt:
+            if i greater_than 0:
+                set out to host_str_concat with out, ","
+            set item to host_peek with p + 8 + i * 8
+            set js to vm_to_json with item
+            set out to host_str_concat with out, js
+            add 1 to i
+        set close to host_lit with "]"
+        set out to host_str_concat with out, close
+        give back out
+    if t equals 4:
+        set cnt to vm_list_count with p
+        set out to host_lit with "{"
+        set i to 0
+        while i less_than cnt:
+            if i greater_than 0:
+                set out to host_str_concat with out, ","
+            set at to p + 16 + i * 16
+            set kh to host_peek with at
+            set q to host_lit with "\""
+            set a to host_str_concat with q, kh
+            set b to host_str_concat with a, q
+            set colon to host_lit with ":"
+            set a to host_str_concat with b, colon
+            set val to host_peek with at + 8
+            set js to vm_to_json with val
+            set a to host_str_concat with a, js
+            set out to host_str_concat with out, a
+            add 1 to i
+        set close to host_lit with "}"
+        set out to host_str_concat with out, close
+        give back out
+    give back host_lit with "null"
+
+define vm_parse_json with h:
+    set len to host_str_len with h
+    if len less_than 1:
+        give back vm_null with
+    set c to host_str_char with h, 1
+    if c equals 34:
+        set out to host_lit with ""
+        set i to 1
+        while i less_than len:
+            set ch to host_str_char with h, i + 1
+            if ch equals 34:
+                stop loop
+            if ch equals 92:
+                if i + 1 less_than len:
+                    add 1 to i
+                    set ch to host_str_char with h, i + 1
+                    if ch equals 110:
+                        set ch to 10
+                    if ch equals 116:
+                        set ch to 9
+                    if ch equals 34:
+                        set ch to 34
+                    if ch equals 92:
+                        set ch to 92
+            set one to vm_char_str with ch
+            set out to host_str_concat with out, one
+            add 1 to i
+        give back vm_str with out
+    set n to atoi with h
+    give back vm_num with n

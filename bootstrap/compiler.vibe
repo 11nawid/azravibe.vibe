@@ -67,6 +67,7 @@ define compile_source with source:
         set fcode to key "code" of fcomp
         for each ins in fcode:
             add ins to fn_section
+        emit_arg with fn_section, "push", 0
         emit_op with fn_section, "ret"
 
     set prologue to empty list

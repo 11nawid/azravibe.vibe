@@ -1,0 +1,487 @@
+note: bootstrap_cli.vibe - one-time Rust-hosted build of the Azra native CLI.
+note: Run from the repository root with: azra run tools/bootstrap_cli.vibe
+use "../bootstrap/loader.vibe"
+use "../bootstrap/codegen.vibe"
+use "../bootstrap/native_emit.vibe"
+
+set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/azra_vm.vibe"
+
+set op_map to empty map
+set key "push" of op_map to 1
+set key "load" of op_map to 2
+set key "store" of op_map to 3
+set key "add" of op_map to 4
+set key "sub" of op_map to 5
+set key "mul" of op_map to 6
+set key "div" of op_map to 7
+set key "mod" of op_map to 8
+set key "eq" of op_map to 9
+set key "neq" of op_map to 10
+set key "lt" of op_map to 11
+set key "lte" of op_map to 12
+set key "gt" of op_map to 13
+set key "gte" of op_map to 14
+set key "not" of op_map to 15
+set key "neg" of op_map to 16
+set key "jf" of op_map to 17
+set key "jmp" of op_map to 18
+set key "addto" of op_map to 19
+set key "removeitem" of op_map to 20
+set key "writefile" of op_map to 21
+set key "listn" of op_map to 22
+set key "say" of op_map to 23
+set key "funcdef" of op_map to 24
+set key "setkey" of op_map to 25
+set key "call" of op_map to 26
+set key "ret" of op_map to 27
+set key "contains" of op_map to 28
+set key "startswith" of op_map to 29
+
+set str_pool to empty list
+set str_seen to empty map
+set STR_BASE to 0
+
+define intern_string with s:
+
+    if str_seen has key s:
+        give back key s of str_seen
+    set h to STR_BASE + length of str_pool
+    set key s of str_seen to h
+    for each c in split s by "":
+        set b to 63
+        if ascii_map has key c:
+            set b to key c of ascii_map
+        emit_byte with str_pool, b
+    emit_byte with str_pool, 0
+    give back h
+
+define source_without_uses with path:
+    set src to read file path
+    set out to ""
+    set lines to split src by "\n"
+    for each ln in lines:
+        if ln starts with "use ":
+            skip next
+        set out to out + ln + "\n"
+    give back out
+
+set vm_source to ""
+for each f in VM_MODULES:
+    set vm_source to vm_source + source_without_uses with f
+
+note: fixed numeric layout inside the 2 MB .idata virtual region
+set CODE_BASE to 0
+set STACK_BASE to 1048576
+set ENV_BASE to 1572864
+set FUNC_BASE to 1638400
+set FRAME_BASE to 1703936
+set ARG_BASE to 1769472
+set HEAP_START to 2097152
+set SCRATCH to 2031616
+set HEAP_RVA_CONST to 65536
+
+set cli_source to ""
+for each f in VM_MODULES:
+    if f equals "tools/azra_vm.vibe":
+        skip next
+    if f equals "tools/vm_host.vibe":
+        skip next
+    if f equals "tools/vm_core.vibe":
+        skip next
+    if f equals "tools/vm_builtins.vibe":
+        skip next
+    if f equals "tools/vm_json.vibe":
+        skip next
+    set cli_source to cli_source + source_without_uses with f
+set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
+set cli_code to compile_source with cli_source
+set jsc to to json cli_code
+write jsc to file "target/cli_code2.json"
+say "CLI bytecode:", length of cli_code, "instructions"
+
+set cur_op to ""
+set param_base to STR_BASE + length of str_pool
+set encoded to empty list
+set param_pool to empty list
+for each ins in cli_code:
+    set opname to key "op" of ins
+    set cur_op to opname
+    set codeval to 0
+    if op_map has key opname:
+        set codeval to key opname of op_map
+    set a to 0
+    set c to 0
+    set ad to 0
+    set pp to 0
+    set extra to 0
+    if ins has key "arg":
+        set a to key "arg" of ins
+        set ja to to json a
+        if ja starts with "\"":
+            set extra to 1
+        if opname equals "push":
+            if a equals true:
+                set a to 1
+                set extra to 2
+            if a equals false:
+                set a to 0
+                set extra to 2
+        if ja equals "null":
+            set a to 0
+            set extra to 0
+    if opname equals "push":
+        if extra equals 1:
+            set a to intern_string with a
+    if ins has key "count":
+        set c to key "count" of ins
+    if ins has key "addr":
+        set ad to key "addr" of ins
+    if opname equals "funcdef":
+        if extra equals 1:
+            set a to intern_string with a
+        if ins has key "params":
+            set pp to 1 + length of param_pool
+            for each pname in key "params" of ins:
+                set ph to intern_string with pname
+                emit_qword with param_pool, ph
+    if opname equals "call":
+        set a to intern_string with a
+    if opname equals "load":
+        set a to intern_string with a
+    if opname equals "store":
+        set a to intern_string with a
+    if opname equals "addto":
+        set a to intern_string with a
+    if opname equals "writefile":
+        set a to intern_string with a
+    if to json a starts with "\\\"":
+        say "DEBUG string arg:", opname, a
+    emit_qword with encoded, codeval
+    emit_qword with encoded, a
+    emit_qword with encoded, c
+    emit_qword with encoded, ad
+    emit_qword with encoded, pp
+    emit_qword with encoded, extra
+
+set code_len to length of cli_code
+
+note: the CLI bytecode interns call names into the .idata string pool, while
+note: vm_init_names binds them to .text literals. Rebind them to the CLI pool.
+set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args"
+set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli args"
+set fix_src to "\ndefine vm_fix_names:\n"
+repeat with fi from 1 to length of fix_vars:
+    set fv to item fi of fix_vars
+    set fnm to item fi of fix_names
+    if str_seen has key fnm:
+        set foff to key fnm of str_seen
+        set fix_src to fix_src + "    set h_" + fv + " to STR_POOL_VA + " + foff + "\n"
+set fix_src to fix_src + "    give back 0\n"
+set vm_source to vm_source + fix_src
+
+define make_vm_prefix with code_rva, str_rva, param_rva, id_rva, clen:
+    set p to "set CODE_RVA to " + code_rva + "\n"
+    set p to p + "set CODE_LEN to " + clen + "\n"
+    set stack_rva to id_rva + STACK_BASE
+    set p to p + "set STACK_RVA to " + stack_rva + "\n"
+    set env_rva to id_rva + ENV_BASE
+    set p to p + "set ENV_RVA to " + env_rva + "\n"
+    set func_rva to id_rva + FUNC_BASE
+    set p to p + "set FUNC_RVA to " + func_rva + "\n"
+    set frame_rva to id_rva + FRAME_BASE
+    set p to p + "set FRAME_RVA to " + frame_rva + "\n"
+    set arg_rva to id_rva + ARG_BASE
+    set p to p + "set ARG_RVA to " + arg_rva + "\n"
+    set heap_rva to id_rva + HEAP_START
+    set p to p + "set HEAP_RVA to " + heap_rva + "\n"
+    set scratch_rva to id_rva + SCRATCH
+    set p to p + "set SCRATCH_RVA to " + scratch_rva + "\n"
+    set p to p + "set STR_POOL_RVA to " + str_rva + "\n"
+    set p to p + "set PARAM_POOL_RVA to " + param_rva + "\n"
+    set p to p + "set heap_ptr to 0\n"
+    set p to p + "set IMG_BASE to 0\nset CODE_BASE to 0\nset STACK_BASE to 0\nset ENV_BASE to 0\n"
+    set p to p + "set FUNC_BASE to 0\nset FRAME_BASE to 0\nset ARG_BASE to 0\nset HEAP_VA to 0\n"
+    set p to p + "set SCRATCH to 0\nset STR_POOL_VA to " + str_rva + "\nset PARAM_POOL_VA to " + param_rva + "\n"
+    give back p
+
+set prefix to make_vm_prefix with 0, 0, 0, 0, code_len
+set vm_full to prefix + vm_source
+set vm_code to compile_source with vm_full
+say "VM bytecode:", length of vm_code, "instructions"
+
+set vm_str_pool to empty list
+set vm_str_seen to empty map
+
+define collect_vm_strings with code, map, base:
+    for each ins in code:
+        if key "op" of ins equals "push":
+            set v to key "arg" of ins
+            set vj to to json v
+            if vj starts with "\"":
+                if map has key v equals false:
+                    set addr to 5368709120 + base + length of vm_str_pool
+                    set key v of map to addr
+                    for each c in split v by "":
+                        set b to 63
+                        if ascii_map has key c:
+                            set b to key c of ascii_map
+                        emit_byte with vm_str_pool, b
+                    emit_byte with vm_str_pool, 0
+
+set specs to empty list
+set sp to empty map
+set key "name" of sp to "kernel32.dll"
+set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineA", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64"
+set key "funcs" of sp to kf
+add sp to specs
+set sp to empty map
+set key "name" of sp to "msvcrt.dll"
+set mf to "memcpy", "memset", "strlen", "strcmp", "strstr", "atoi", "sprintf"
+set key "funcs" of sp to mf
+add sp to specs
+
+note: first pass sizes .text so .idata can start on the next page
+set idata_rva to 8192
+set imp to build_multi_imports with specs, idata_rva
+set iat to key "iat" of imp
+set data_rva to key "data_rva" of imp
+set stub_base to data_rva + 65536
+set key "host_peek" of iat to stub_base
+set key "host_poke" of iat to stub_base + 8
+set key "host_byte" of iat to stub_base + 16
+set key "host_poke_byte" of iat to stub_base + 24
+set key "host_base" of iat to stub_base + 32
+
+set jump_map to empty map
+set var_map to collect_vars with vm_code, data_rva + 4096
+set tmp_map to empty map
+set tmp_data to empty list
+set folded0 to vm_code
+set native0 to emit_native_bytecode_ex with folded0, tmp_map, jump_map, var_map, 5368709120 + data_rva + 256, data_rva, data_rva + 8, iat, data_rva
+set strbase to 4096 + length of native0
+set strmap to empty map
+collect_vm_strings with vm_code, strmap, strbase
+set folded to vm_code
+set strdata to vm_str_pool
+note: leave two pages of slack: the second pass may emit more code than the first.
+set text_est to 4096 + length of native0 + length of strdata + 8320
+set text_pages to text_est / 4096
+set idata_rva to text_pages * 4096
+if idata_rva less_than text_est:
+    set idata_rva to idata_rva + 4096
+
+note: second pass places imports at the final RVA and re-emits code
+set imp to build_multi_imports with specs, idata_rva
+set iat to key "iat" of imp
+set data_rva to key "data_rva" of imp
+set stub_base to data_rva + 65536
+set key "host_peek" of iat to stub_base
+set key "host_poke" of iat to stub_base + 8
+set key "host_byte" of iat to stub_base + 16
+set key "host_poke_byte" of iat to stub_base + 24
+set key "host_base" of iat to stub_base + 32
+
+note: the code array lives just after the five host stubs in .idata
+set code_rva to stub_base + 40
+set str_pool_rva to code_rva + length of encoded
+set param_pool_rva to str_pool_rva + length of str_pool
+set prefix to make_vm_prefix with code_rva, str_pool_rva, param_pool_rva, idata_rva, code_len
+set vm_code to compile_source with prefix + vm_source
+set folded0 to vm_code
+set strmap to empty map
+set vm_str_pool to empty list
+collect_vm_strings with vm_code, strmap, strbase
+set folded to vm_code
+set strdata to vm_str_pool
+set var_map to collect_vars with vm_code, data_rva + 4096
+set native to emit_native_bytecode_ex with folded, strmap, jump_map, var_map, 5368709120 + data_rva + 256, data_rva, data_rva + 8, iat, data_rva
+
+set jj to to json jump_map
+write jj to file "target/jump_map.json"
+set vmj to to json vm_code
+write vmj to file "target/vm_code.json"
+set helper_base to 4096 + length of native + length of strdata
+
+set helpers to empty list
+note: host_peek: rcx = absolute address -> rax = qword
+emit_byte with helpers, 72
+emit_byte with helpers, 139
+emit_byte with helpers, 1
+emit_byte with helpers, 195
+note: host_poke: rcx = address, rdx = value
+emit_byte with helpers, 72
+emit_byte with helpers, 137
+emit_byte with helpers, 17
+emit_byte with helpers, 195
+note: host_byte: rcx = address -> rax = byte
+emit_byte with helpers, 15
+emit_byte with helpers, 182
+emit_byte with helpers, 1
+emit_byte with helpers, 195
+note: host_poke_byte: rcx = address, dl = byte
+emit_byte with helpers, 136
+emit_byte with helpers, 17
+emit_byte with helpers, 195
+note: host_base: -> rax = actual ImageBase
+set peek_rva to helper_base
+set poke_rva to peek_rva + 4
+set byte_rva to poke_rva + 4
+set pokeb_rva to byte_rva + 4
+set base_rva to pokeb_rva + 3
+emit_byte with helpers, 72
+emit_byte with helpers, 141
+emit_byte with helpers, 5
+set base_disp to 0 - base_rva - 7
+emit_dword with helpers, base_disp
+emit_byte with helpers, 195
+
+set reloc_rva to helper_base + length of helpers
+define emit_patch_stub with buf, hbase, fn_rva, slot_rva:
+    set here1 to hbase + length of buf + 7
+    set disp1 to fn_rva - here1
+    emit_byte with buf, 72
+    emit_byte with buf, 141
+    emit_byte with buf, 5
+    emit_dword with buf, disp1
+    set here2 to hbase + length of buf + 7
+    set disp2 to slot_rva - here2
+    emit_byte with buf, 72
+    emit_byte with buf, 137
+    emit_byte with buf, 5
+    emit_dword with buf, disp2
+
+emit_patch_stub with helpers, helper_base, peek_rva, stub_base
+emit_patch_stub with helpers, helper_base, poke_rva, stub_base + 8
+emit_patch_stub with helpers, helper_base, byte_rva, stub_base + 16
+emit_patch_stub with helpers, helper_base, pokeb_rva, stub_base + 24
+emit_patch_stub with helpers, helper_base, base_rva, stub_base + 32
+set jmp_here to helper_base + length of helpers + 5
+set jmp_disp to 4096 - jmp_here
+emit_byte with helpers, 233
+emit_dword with helpers, jmp_disp
+
+set peek_va to 5368709120 + peek_rva
+set poke_va to 5368709120 + poke_rva
+set byte_va to 5368709120 + byte_rva
+set pokeb_va to 5368709120 + pokeb_rva
+set base_va to 5368709120 + base_rva
+
+note: assemble the image
+set text to empty list
+for each b in native:
+    emit_byte with text, b
+for each b in strdata:
+    emit_byte with text, b
+for each b in helpers:
+    emit_byte with text, b
+set text_raw to 512
+while text_raw less_than length of text:
+    set text_raw to text_raw + 512
+pad_to with text, text_raw
+
+set idata to key "bytes" of imp
+pad_to with idata, stub_base - idata_rva
+emit_qword with idata, peek_va
+emit_qword with idata, poke_va
+emit_qword with idata, byte_va
+emit_qword with idata, pokeb_va
+emit_qword with idata, base_va
+set heap_base_offset to length of idata
+for each b in encoded:
+    emit_byte with idata, b
+for each b in str_pool:
+    emit_byte with idata, b
+for each b in param_pool:
+    emit_byte with idata, b
+set idata_raw to length of idata
+set idata_pad to idata_raw + 511
+set idata_pad to idata_pad / 512 * 512
+pad_to with idata, idata_pad
+set idata_raw to length of idata
+set idata_vsize to idata_raw + 8188 + 6291456
+set img_size to idata_rva + idata_vsize
+set img_tmp to img_size + 4095
+set img_size to img_tmp / 4096 * 4096
+
+set out to empty list
+emit_byte with out, 77
+emit_byte with out, 90
+pad_to with out, 60
+emit_dword with out, 128
+pad_to with out, 128
+emit_byte with out, 80
+emit_byte with out, 69
+emit_byte with out, 0
+emit_byte with out, 0
+emit_word with out, 34404
+emit_word with out, 2
+emit_dword with out, 0
+emit_dword with out, 0
+emit_dword with out, 0
+emit_word with out, 240
+emit_word with out, 34
+emit_word with out, 523
+emit_byte with out, 14
+emit_byte with out, 0
+emit_dword with out, text_raw
+emit_dword with out, idata_raw
+emit_dword with out, 0
+emit_dword with out, reloc_rva
+emit_dword with out, 4096
+emit_qword with out, 5368709120
+emit_dword with out, 4096
+emit_dword with out, 512
+emit_word with out, 6
+emit_word with out, 0
+emit_word with out, 0
+emit_word with out, 0
+emit_word with out, 6
+emit_word with out, 0
+emit_dword with out, 0
+emit_dword with out, img_size
+emit_dword with out, 512
+emit_dword with out, 0
+emit_word with out, 3
+emit_word with out, 0
+emit_qword with out, 1048576
+emit_qword with out, 4096
+emit_qword with out, 1048576
+emit_qword with out, 4096
+emit_dword with out, 0
+emit_dword with out, 16
+repeat with di from 1 to 16:
+    if di equals 2:
+        emit_dword with out, idata_rva
+        emit_dword with out, key "idt_size" of imp
+    otherwise:
+        emit_qword with out, 0
+set tname to 46, 116, 101, 120, 116, 0, 0, 0
+emit_ascii with out, tname
+emit_dword with out, text_raw
+emit_dword with out, 4096
+emit_dword with out, text_raw
+emit_dword with out, 512
+emit_dword with out, 0
+emit_dword with out, 0
+emit_word with out, 0
+emit_word with out, 0
+emit_dword with out, 3758096416
+set iname to 46, 105, 100, 97, 116, 97, 0, 0
+emit_ascii with out, iname
+emit_dword with out, idata_vsize
+emit_dword with out, idata_rva
+emit_dword with out, idata_raw
+emit_dword with out, 512 + text_raw
+emit_dword with out, 0
+emit_dword with out, 0
+emit_word with out, 0
+emit_word with out, 0
+emit_dword with out, 3221225504
+pad_to with out, 512
+for each b in text:
+    emit_byte with out, b
+for each b in idata:
+    emit_byte with out, b
+set js to to json out
+write js to file "target/azra_native.json"
+say "native CLI PE:", length of out, "bytes"

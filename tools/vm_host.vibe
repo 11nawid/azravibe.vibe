@@ -1,0 +1,222 @@
+note: vm_host.vibe - host helpers for the Azra-written native VM.
+note: Uses only kernel32 calls and the host_byte/host_poke stubs.
+
+define host_new with n:
+    set addr to HEAP_VA + heap_ptr
+    add n to heap_ptr
+    give back addr
+
+define host_copy with dst, src, n:
+    set i to 0
+    while i less_than n:
+        set c to host_byte with src + i
+        set ignored_result to host_poke_byte with dst + i, c
+        add 1 to i
+
+define host_strlen2 with h:
+    set n to 0
+    set c to host_byte with h + n
+    while c greater_than 0:
+        add 1 to n
+        set c to host_byte with h + n
+    give back n
+
+define host_lit with src:
+    give back src
+
+define host_str_len with h:
+    give back host_strlen2 with h
+
+define host_str_eq with a, b:
+    set la to host_strlen2 with a
+    set lb to host_strlen2 with b
+    if la not_equals lb:
+        give back 1
+    set i to 0
+    while i less_than la:
+        set ca to host_byte with a + i
+        set cb to host_byte with b + i
+        if ca not_equals cb:
+            give back 1
+        add 1 to i
+    give back 0
+
+define host_str_char with h, i:
+    give back host_byte with h + i - 1
+
+define host_str_slice with h, start, count:
+    set addr to host_new with count + 1
+    set ignored_result to host_copy with addr, h + start - 1, count
+    set ignored_result to host_poke_byte with addr + count, 0
+    give back addr
+
+define host_str_concat with a, b:
+    set la to host_strlen2 with a
+    set lb to host_strlen2 with b
+    set addr to host_new with la + lb + 1
+    set ignored_result to host_copy with addr, a, la
+    set ignored_result to host_copy with addr + la, b, lb
+    set ignored_result to host_poke_byte with addr + la + lb, 0
+    give back addr
+
+define host_digit with c:
+    give back c - 48
+
+define host_str_to_num with h:
+    set n to 0
+    set i to 0
+    set c to host_byte with h + i
+    while c greater_than 47:
+        if c less_than 58:
+            set d to host_digit with c
+            set n to n * 10 + d
+        add 1 to i
+        set c to host_byte with h + i
+    give back n
+
+define host_num_to_str with n:
+    set buf to host_new with 32
+    if n equals 0:
+        set ignored_result to host_poke_byte with buf, 48
+        set ignored_result to host_poke_byte with buf + 1, 0
+        give back buf
+    set x to n
+    if x less_than 0:
+        set x to 0 - x
+    set pos to 0
+    while x greater_than 0:
+        set q to 0
+        set r to x
+        while r greater_than= 10:
+            subtract 10 from r
+            add 1 to q
+        set d to r
+        add 48 to d
+        set ignored_result to host_poke_byte with buf + pos, d
+        add 1 to pos
+        set x to q
+    set rev to host_new with pos + 1
+    set j to 0
+    while j less_than pos:
+        set c to host_byte with buf + j
+        set ignored_result to host_poke_byte with rev + pos - j - 1, c
+        add 1 to j
+    set ignored_result to host_poke_byte with rev + pos, 0
+    give back rev
+
+define host_str_find with h, sub:
+    set ls to host_strlen2 with sub
+    if ls less_than 1:
+        give back 0
+    set i to 0
+    set lh to host_strlen2 with h
+    while i less_than lh:
+        set j to 0
+        set ok to 1
+        while j less_than ls:
+            set ca to host_byte with h + i + j
+            set cb to host_byte with sub + j
+            if ca not_equals cb:
+                set ok to 0
+                stop loop
+            add 1 to j
+        if ok equals 1:
+            give back i + 1
+        add 1 to i
+    give back 0
+
+define host_say with h:
+    set n to host_strlen2 with h
+    set handle to GetStdHandle with -11
+    set ignored_result to WriteFile with handle, h, n, SCRATCH, 0
+    set ignored_result to host_poke_byte with SCRATCH + 16, 10
+    set ignored_result to WriteFile with handle, SCRATCH + 16, 1, SCRATCH, 0
+
+define host_write_bytes with pathh, datah:
+    set handle to CreateFileA with pathh, 1, 0, 0, 4, 128, 0
+    if handle equals -1:
+        give back 0
+    set n to host_strlen2 with datah
+    set ignored_result to WriteFile with handle, datah, n, SCRATCH, 0
+    set ignored_result to CloseHandle with handle
+    give back 1
+
+define host_read_bytes with pathh:
+    set handle to CreateFileA with pathh, 0, 0, 0, 4, 128, 0
+    if handle equals -1:
+        give back 0
+    set n to GetFileSize with handle, 0
+    set buf to host_new with n + 1
+    set ignored_result to ReadFile with handle, buf, n, SCRATCH, 0
+    set ignored_result to host_poke_byte with buf + n, 0
+    set ignored_result to CloseHandle with handle
+    give back buf
+
+define host_file_exists with pathh:
+    set handle to CreateFileA with pathh, 0, 0, 0, 4, 128, 0
+    if handle equals -1:
+        give back 0
+    set ignored_result to CloseHandle with handle
+    give back 1
+
+define host_skip_spaces with p:
+    set c to host_byte with p
+    while c equals 32:
+        add 1 to p
+        set c to host_byte with p
+    give back p
+
+define host_skip_token with p:
+    set c to host_byte with p
+    while c greater_than 32:
+        add 1 to p
+        set c to host_byte with p
+    give back p
+
+define host_arg with i:
+    set p to GetCommandLineA with
+    set c to host_byte with p
+    if c equals 34:
+        add 1 to p
+        set c to host_byte with p
+        while c not_equals 34:
+            add 1 to p
+            set c to host_byte with p
+        add 1 to p
+    otherwise:
+        set p to host_skip_token with p
+    set n to 0
+    while n less_than i:
+        set p to host_skip_spaces with p
+        set c to host_byte with p
+        if c equals 0:
+            give back 0
+        set p to host_skip_token with p
+        add 1 to n
+    set p to host_skip_spaces with p
+    set start to p
+    set p to host_skip_token with p
+    set len to p - start
+    set out to host_new with len + 1
+    set ignored_result to host_copy with out, start, len
+    set ignored_result to host_poke_byte with out + len, 0
+    give back out
+
+define vm_cli_args:
+    set args to vm_empty_list with
+    set lp to vm_payload with args
+    set n to 0
+    set i to 0
+    while true:
+        set a to host_arg with i
+        if a equals 0:
+            stop loop
+        set ignored_result to host_poke with lp + 8 + n * 8, a
+        add 1 to n
+        add 1 to i
+    set ignored_result to host_poke with lp, n
+    give back args
+
+define host_exit with code:
+    set ignored_result to ExitProcess with code
+    give back 0

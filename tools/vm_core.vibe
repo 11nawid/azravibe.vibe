@@ -1,0 +1,129 @@
+note: vm_core.vibe - value, stack, environment and function storage for the
+note: Azra-written native VM. Uses only the numeric codegen subset.
+
+set stack_ptr to 0
+set env_count to 0
+set func_count to 0
+set frame_ptr to 0
+set vm_pc to 1
+set vm_running to 1
+
+define vm_new with tag, payload:
+    set p to host_new with 16
+    set ignored_result to host_poke with p, tag
+    set ignored_result to host_poke with p + 8, payload
+    give back p
+
+define vm_tag with p:
+    give back host_peek with p
+
+define vm_payload with p:
+    give back host_peek with p + 8
+
+define vm_push with p:
+    set at to STACK_BASE + stack_ptr * 8
+    set ignored_result to host_poke with at, p
+    add 1 to stack_ptr
+
+define vm_pop:
+    subtract 1 from stack_ptr
+    set at to STACK_BASE + stack_ptr * 8
+    give back host_peek with at
+
+define vm_env_set with h, vp:
+    set i to 0
+    while i less_than env_count:
+        set at to ENV_BASE + i * 16
+        set nm to host_peek with at
+        if nm equals h:
+            set ignored_result to host_poke with at + 8, vp
+            give back 0
+        add 1 to i
+    set at to ENV_BASE + env_count * 16
+    set ignored_result to host_poke with at, h
+    set ignored_result to host_poke with at + 8, vp
+    add 1 to env_count
+    give back 0
+
+define vm_env_get with h:
+    set i to 0
+    while i less_than env_count:
+        set at to ENV_BASE + i * 16
+        set nm to host_peek with at
+        if nm equals h:
+            give back host_peek with at + 8
+        add 1 to i
+    give back 0
+
+define vm_func_set with h, addr, params:
+    set i to 0
+    while i less_than func_count:
+        set at to FUNC_BASE + i * 24
+        set nm to host_peek with at
+        if nm equals h:
+            set ignored_result to host_poke with at + 8, addr
+            set ignored_result to host_poke with at + 16, params
+            give back 0
+        add 1 to i
+    set at to FUNC_BASE + func_count * 24
+    set ignored_result to host_poke with at, h
+    set ignored_result to host_poke with at + 8, addr
+    set ignored_result to host_poke with at + 16, params
+    add 1 to func_count
+    give back 0
+
+define vm_func_find with h:
+    set i to 0
+    while i less_than func_count:
+        set at to FUNC_BASE + i * 24
+        set nm to host_peek with at
+        if nm equals h:
+            give back at
+        add 1 to i
+    give back 0
+
+define vm_frame_push with ret_pc, saved_env:
+    set at to FRAME_BASE + frame_ptr * 16
+    set ignored_result to host_poke with at, ret_pc
+    set ignored_result to host_poke with at + 8, saved_env
+    add 1 to frame_ptr
+
+define vm_frame_pop:
+    subtract 1 from frame_ptr
+    set at to FRAME_BASE + frame_ptr * 16
+    set rp to host_peek with at
+    set se to host_peek with at + 8
+    set env_count to se
+    give back rp
+
+define vm_num with n:
+    give back vm_new with 0, n
+
+define vm_bool with b:
+    give back vm_new with 2, b
+
+define vm_null:
+    give back vm_new with 5, 0
+
+define vm_push_str with h:
+    set v to vm_str with h
+    set ignored_result to vm_push with v
+
+define vm_push_num with n:
+    set v to vm_num with n
+    set ignored_result to vm_push with v
+
+define vm_push_bool with b:
+    set v to vm_bool with b
+    set ignored_result to vm_push with v
+
+define vm_push_json with v:
+    set js to vm_to_json with v
+    set ignored_result to vm_push_str with js
+
+define vm_str with h:
+    give back vm_new with 1, h
+
+define vm_error with msg:
+    set ignored_result to host_peek with msg
+    set ignored_result to host_exit with 1

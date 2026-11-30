@@ -132,12 +132,20 @@ define compile_block with lines, start, base_indent, offset:
                 set opcode to "mul"
             if head equals "divide":
                 set opcode to "div"
+            set reverse_operands to false
+            if opcode equals "sub":
+                set reverse_operands to true
+            if opcode equals "div":
+                set reverse_operands to true
+            if reverse_operands equals true:
+                emit_arg with code, "load", name
             set r to parse_expr with words, expr_at
             emit_node with code, key "node" of r
             if opcode equals "add":
                 emit_arg with code, "addto", name
             otherwise:
-                emit_arg with code, "load", name
+                if reverse_operands equals false:
+                    emit_arg with code, "load", name
                 emit_op with code, opcode
                 emit_arg with code, "store", name
             add 1 to i
