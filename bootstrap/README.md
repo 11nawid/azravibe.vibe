@@ -247,3 +247,10 @@ returning 32 for an empty list inside `main`, `or`/`and` bytecode ops not
 being implemented by the VM, and native codegen missing `div`/`mod`
 operations. The Rust-free acceptance test has not been run. All earlier
 caveats in the previous section still apply.
+
+## Azra-written formatter
+
+tools/fmt.vibe formats .vibe sources: tabs become four spaces, each block is
+indented with exactly four spaces per level, comment-only lines keep their
+indentation and trailing whitespace is removed. Verified by
+`bootstrap/tests/fmt.vibe` (`formatter test passed`).

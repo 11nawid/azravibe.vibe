@@ -1,0 +1,102 @@
+note: fmt.vibe — Azra-written formatter for .vibe sources.
+note: Expands tabs, normalizes indentation to 4 spaces and strips trailing
+note: whitespace. Comment-only lines never change block indentation.
+
+define fmt_leading_spaces with line:
+    set n to 0
+    for each ch in split line by "":
+        if ch equals " ":
+            add 1 to n
+        otherwise:
+            stop loop
+    give back n
+
+define fmt_body with line:
+    set chars to split line by ""
+    set start to 1
+    while start less_than= length of chars:
+        set ch to item start of chars
+        if ch not_equals " " and ch not_equals "\t":
+            give back trim of line
+        add 1 to start
+    give back ""
+
+define fmt_line with line, depth:
+    set body to fmt_body with line
+    if body equals "":
+        give back ""
+    if depth less_than 0:
+        set depth to 0
+    set pad to ""
+    repeat depth times:
+        set pad to pad + "    "
+    set first to item 1 of split body by ""
+    if first equals "#":
+        give back pad + body
+    if body starts with "note:":
+        give back pad + body
+    if body starts with "/*":
+        give back pad + body
+    set colon_at to 0
+    for each ch in split body by "":
+        if ch equals ":":
+            add 1 to colon_at
+    set out to pad + body
+    give back out
+
+define fmt_is_blank with line:
+    give back trim of line equals ""
+
+define fmt_indent_delta with line:
+    set body to fmt_body with line
+    set first to item 1 of split body by ""
+    if first equals "#":
+        give back 0
+    if body starts with "note:":
+        give back 0
+    if body starts with "/*":
+        give back 0
+    set last to last item of split body by ""
+    if last equals ":":
+        give back 1
+    if body starts with "otherwise" or body starts with "if error":
+        set before to 0
+        if body starts with "otherwise":
+            set before to -1
+        if body starts with "if error":
+            set before to -1
+        if last equals ":":
+            give back before + 1
+        give back before
+    if last equals ":":
+        give back 1
+    give back 0
+
+define format_source with source:
+    set lines to split source by "\n"
+    set out to ""
+    set depth to 0
+    for each line in lines:
+        set clean_line to replace "\t" with "    " in line
+        set indent to fmt_leading_spaces with clean_line
+        if fmt_is_blank with clean_line:
+            set out to out + "\n"
+            skip next
+        set wanted to indent / 4
+        if wanted less_than depth:
+            set depth to wanted
+        set body to fmt_body with clean_line
+        set first to item 1 of split body by ""
+        if first equals "#" or body starts with "note:" or body starts with "/*":
+            set out to out + fmt_line with clean_line, depth
+        otherwise:
+            set delta to fmt_indent_delta with clean_line
+            if delta less_than 0 and depth greater_than 0:
+                subtract 1 from depth
+            set out to out + fmt_line with clean_line, depth
+            if delta greater_than 0:
+                add 1 to depth
+            if delta less_than 0:
+                add 1 to depth
+        set out to out + "\n"
+    give back trim of out

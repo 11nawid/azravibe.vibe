@@ -1,0 +1,12 @@
+note: Verifies the Azra-written formatter normalizes indentation.
+use "../tools/fmt.vibe"
+
+set src to "set x to 1\nif x equals 1:\n\tsay \"yes\"\notherwise:\n    say \"no\"   \n"
+set out to format_source with src
+set lines to split out by "\n"
+assert equals item 1 of lines, "set x to 1"
+assert equals item 2 of lines, "if x equals 1:"
+assert equals item 3 of lines, "    say \"yes\""
+assert equals item 4 of lines, "otherwise:"
+assert equals item 5 of lines, "    say \"no\""
+say "formatter test passed"
