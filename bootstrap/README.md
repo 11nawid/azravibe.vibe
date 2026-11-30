@@ -230,10 +230,13 @@ Two further issues were found in a second pass:
   native EXE (`target/param_test.vibe`) that calls `inner with 99` from
   `outer with 5` now prints `5` instead of `99` (the interpreter already
   printed `5`).
-- **`.text` could grow into the reserved `.idata` RVA** when the second
-  emission pass generated more code than the first, producing a PE that
-  Windows refused to load (`ERROR_BAD_EXE_FORMAT`). `tools/bootstrap_cli.vibe`
-  now leaves two pages of slack in the first-pass size estimate.
+- **The generated PE failed to load with `ERROR_BAD_EXE_FORMAT`.** Windows
+  requires section RVAs to be contiguous: `.text` must fill the gap up to
+  `.idata`. Both `tools/bootstrap_cli.vibe` and `bootstrap/codegen.vibe` now
+  emit `idata_rva - 4096` as the `.text` VirtualSize, and the CLI builder leaves
+  two pages of slack so the second emission pass cannot grow `.text` into
+  `.idata`. The native CLI PE now **loads** on Windows; it still faults later
+  in the VM.
 
 Verification after the fixes: `bootstrap/tests/selfhost.vibe` passes with a
 new fixed point of **3848 instructions**, and every native-codegen test

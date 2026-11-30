@@ -457,7 +457,9 @@ repeat with di from 1 to 16:
         emit_qword with out, 0
 set tname to 46, 116, 101, 120, 116, 0, 0, 0
 emit_ascii with out, tname
-emit_dword with out, text_raw
+note: Windows requires section RVAs to be contiguous: .text must fill the gap
+note: up to .idata, otherwise the loader rejects the image (ERROR_BAD_EXE_FORMAT).
+emit_dword with out, idata_rva - 4096
 emit_dword with out, 4096
 emit_dword with out, text_raw
 emit_dword with out, 512

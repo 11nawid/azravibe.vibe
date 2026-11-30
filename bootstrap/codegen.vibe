@@ -145,6 +145,20 @@ define collect_vars with code, base_rva:
     set var_map to empty map
     set var_count to 0
     set fn_at to empty map
+    set global_names to empty map
+    set first_addr to 100000000
+    for each ins in code:
+        if key "op" of ins equals "funcdef":
+            set ad0 to key "addr" of ins
+            if ad0 less_than first_addr:
+                set first_addr to ad0
+    set ci0 to 0
+    for each ins in code:
+        add 1 to ci0
+        if ci0 less_than first_addr:
+            set op0 to key "op" of ins
+            if op0 equals "store" or op0 equals "load" or op0 equals "addto":
+                set key key "arg" of ins of global_names to true
     for each ins in code:
         if key "op" of ins equals "funcdef":
             set ad to key "addr" of ins
@@ -168,8 +182,9 @@ define collect_vars with code, base_rva:
         if op equals "store" or op equals "load" or op equals "addto":
             set nm to key "arg" of ins
             set full to nm
-            if cur_fn not_equals "":
-                set full to cur_fn + "." + nm
+            if global_names has key nm equals false:
+                if cur_fn not_equals "":
+                    set full to cur_fn + "." + nm
             if var_map has key full equals false:
                 add 1 to var_count
                 set vi2 to var_count - 1
@@ -280,7 +295,7 @@ define build_multi_exe with code:
             emit_qword with out, 0
     set tname to 46, 116, 101, 120, 116, 0, 0, 0
     emit_ascii with out, tname
-    emit_dword with out, text_raw
+    emit_dword with out, idata_rva - 4096
     emit_dword with out, 4096
     emit_dword with out, text_raw
     emit_dword with out, 512
@@ -395,7 +410,7 @@ define build_bytecode_exe with code:
             emit_qword with out, 0
     set tname to 46, 116, 101, 120, 116, 0, 0, 0
     emit_ascii with out, tname
-    emit_dword with out, text_raw
+    emit_dword with out, idata_rva - 4096
     emit_dword with out, 4096
     emit_dword with out, text_raw
     emit_dword with out, 512

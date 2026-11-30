@@ -4,12 +4,13 @@ use "native_win64.vibe"
 use "native_gui_ops.vibe"
 note: native_emit.vibe — bytecode to x64 instruction emission, written in Azra.
 
-define var_slot_va with name, cur_func, var_map:
+define var_slot_va with name, cur_func, var_map, global_names:
     set slot_name to name
-    if cur_func not_equals "":
-        set scoped to cur_func + "." + name
-        if var_map has key scoped:
-            set slot_name to scoped
+    if global_names has key name equals false:
+        if cur_func not_equals "":
+            set scoped to cur_func + "." + name
+            if var_map has key scoped:
+                set slot_name to scoped
     if var_map has key slot_name equals false:
         set slot_name to name
     if var_map has key slot_name equals false:
@@ -167,6 +168,20 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
     set func_map to empty map
     set func_starts to empty map
     set fn_at to empty map
+    set global_names to empty map
+    set first_addr to 100000000
+    for each ins in code:
+        if key "op" of ins equals "funcdef":
+            set ad0 to key "addr" of ins
+            if ad0 less_than first_addr:
+                set first_addr to ad0
+    set ci0 to 0
+    for each ins in code:
+        add 1 to ci0
+        if ci0 less_than first_addr:
+            set op0 to key "op" of ins
+            if op0 equals "store" or op0 equals "load" or op0 equals "addto":
+                set key key "arg" of ins of global_names to true
     set cur_func to ""
     set str_vars to empty map
     for each ins in code:
@@ -364,7 +379,7 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
             add "n" to tstack
         if op equals "addto":
             set name to key "arg" of ins
-            set slot_va to var_slot_va with name, cur_func, var_map
+            set slot_va to var_slot_va with name, cur_func, var_map, global_names
             set slot_rva to slot_va - 5368709120
             emit_byte with native, 91
             emit_load_rip_rax with native, slot_rva
@@ -377,7 +392,7 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
         if op equals "store":
             emit_byte with native, 88
             set name to key "arg" of ins
-            set slot_va to var_slot_va with name, cur_func, var_map
+            set slot_va to var_slot_va with name, cur_func, var_map, global_names
             set slot_rva to slot_va - 5368709120
             emit_store_rip_rax with native, slot_rva
             if length of tstack greater_than 0:
@@ -398,7 +413,7 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                     emit_byte with native, 80
                     add "n" to tstack
                 otherwise:
-                    set slot_va to var_slot_va with name, cur_func, var_map
+                    set slot_va to var_slot_va with name, cur_func, var_map, global_names
                     set slot_rva to slot_va - 5368709120
                     emit_load_rip_rax with native, slot_rva
                     emit_byte with native, 80
@@ -447,7 +462,7 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                     set p_idx to length of fparams
                     while p_idx greater_than= 1:
                         set pname to item p_idx of fparams
-                        set p_va to var_slot_va with pname, cname, var_map
+                        set p_va to var_slot_va with pname, cname, var_map, global_names
                         set p_rva to p_va - 5368709120
                         set ptype to "n"
                         if p_idx less_than= length of rev_types:
