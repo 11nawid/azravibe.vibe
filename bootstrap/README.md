@@ -238,6 +238,11 @@ Two further issues were found in a second pass:
   `.idata`. The native CLI PE now **loads** on Windows; it still faults later
   in the VM. The CLI argv builtin was renamed to the single identifier
   `get_argv` so the self-hosted parser emits an actual `call` for it.
+- **`vm_payload` now guards a null pointer** and returns 0 instead of calling
+  `host_peek(8)`. With this guard the native CLI PE **loads and runs**: it
+  prints its usage text and exits 0. Command dispatch (`check`/`build`/`run`/
+  `test`) is not yet correct — the VM still falls through to the help path —
+  so this is not yet a usable Rust replacement.
 
 Verification after the fixes: `bootstrap/tests/selfhost.vibe` passes with a
 new fixed point of **3848 instructions**, and every native-codegen test

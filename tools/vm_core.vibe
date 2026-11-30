@@ -18,6 +18,8 @@ define vm_tag with p:
     give back host_peek with p
 
 define vm_payload with p:
+    if p equals 0:
+        give back 0
     give back host_peek with p + 8
 
 define vm_push with p:
