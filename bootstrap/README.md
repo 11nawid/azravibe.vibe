@@ -241,8 +241,13 @@ Two further issues were found in a second pass:
 - **`vm_payload` now guards a null pointer** and returns 0 instead of calling
   `host_peek(8)`. With this guard the native CLI PE **loads and runs**: it
   prints its usage text and exits 0. Command dispatch (`check`/`build`/`run`/
-  `test`) is not yet correct — the VM still falls through to the help path —
+  `test`) is not yet correct - the VM still falls through to the help path -
   so this is not yet a usable Rust replacement.
+
+A parser ambiguity was also fixed in `tools/azra_vm.vibe`: the `jf` opcode
+used `if vm_payload with v equals 0:`, which the self-hosted parser compiled
+as `vm_payload with (v equals 0)`. It now assigns `set pv to vm_payload with
+v` first and compares `pv`, which is the intended condition.
 
 Verification after the fixes: `bootstrap/tests/selfhost.vibe` passes with a
 new fixed point of **3848 instructions**, and every native-codegen test

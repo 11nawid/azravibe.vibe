@@ -289,8 +289,9 @@ define vm_execute:
         if op equals 17:
             set v to vm_pop
             set t to vm_tag with v
+            set pv to vm_payload with v
             if t equals 2:
-                if vm_payload with v equals 0:
+                if pv equals 0:
                     set vm_pc to arg
                     skip next
             add 1 to vm_pc
