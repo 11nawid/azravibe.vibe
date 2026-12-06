@@ -4,7 +4,7 @@
 
 # Azra <code>.vibe</code>
 
-**A zero-bracket, plain-English programming language for apps, games, backends and GUIs.**
+**A plain-English programming language with zero brackets — for games, apps, web servers and scripts.**
 
 [![CI](https://github.com/11nawid/azravibe.vibe/actions/workflows/ci.yml/badge.svg)](https://github.com/11nawid/azravibe.vibe/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -17,27 +17,45 @@
 
 ---
 
+Azra was first built in Rust. Then it was rewritten in Azra itself — so Azra
+can now build itself. It is a general-purpose, self-hosted language: one language
+for almost everything you want to make.
+
+**Azra works in two ways:**
+
+1. **On its own**, outside Studio — to build apps, web servers, command-line
+   tools and automation scripts.
+2. **Inside Azravibe Studio and Player** — as a safe, plain-English scripting
+   language instead of Luau, so game makers write game logic in the same easy
+   English they learned in Azra.
+
 ## The three core products
 
-1. **Azra (`.vibe`) — The Programming Language (Built in Rust):** A zero-bracket,
-   plain-English, indentation-based scripting and general-purpose language that runs
-   standalone and embeds natively into our game engine.
-2. **Azravibe Studio — The 3D Game Creator (Built in C++ & C):** A 100% offline desktop
-   3D rounded-voxel game editor (like Roblox Studio) powered by Azra (`.vibe`) scripts,
-   saving and opening local `.azraexpe` game files on the user's PC with zero servers or
-   paid databases required.
-3. **Azravibe Player — The Game Client (Built in C++ & C):** A lightweight standalone
-   launcher and runtime that opens and plays `.azraexpe` experiences cleanly.
+1. **Azra (`.vibe`) — the programming language (available now):** An all-rounder,
+   plain-English language with zero brackets. Easy enough for a beginner making
+   their first game. Powerful enough to build real standalone software — and to
+   compile itself.
+2. **Azravibe Studio — the 3D game creator (Coming Soon):** A 100% free,
+   open-source, offline 3D game creator built in **100% Pure Rust** — an
+   open-source alternative to Roblox Studio. Games use Azra (`.vibe`) scripts and
+   save as portable `.azraexpe` files. No forced account. No cloud lock-in.
+   *In active development.*
+3. **Azravibe Player — the game player (Coming Soon):** A lightweight,
+   open-source game client built in **100% Pure Rust**. It opens local
+   `.azraexpe` game files and lets players host or join community games directly
+   from their own device. *In active development.*
+
+> Studio and Player are not released yet. There are no downloads for them today.
 
 ## ✨ Why Azra?
 
 | | |
 |---|---|
-| **No brackets** | No `{}`, `[]` or `()`. Blocks are `:` + 4 spaces. |
-| **English syntax** | `set health to 100`, `give back value`, `when player touches lava_block:` |
-| **Batteries included** | 36+ standard-library modules, HTTP server, GUI, crypto, SQL-like queries |
-| **Runs anywhere** | CLI, REPL, embedded in Rust, WebAssembly playground, standalone `.exe` |
-| **Game-ready** | vec3 math, physics-friendly numerics, mock engine objects and events |
+| **No brackets** | No `{ }`, `[ ]` or `( )`. A block starts with `:` and four spaces. |
+| **Plain English** | `set health to 100`, `give back value`, `when player touches lava_block:` |
+| **Tools included** | Helpful built-in tools for games, desktop apps, web servers and scripts — ready out of the box, nothing extra to install. |
+| **Runs anywhere** | Run a script, try code in the online playground, or build one fast standalone app file. |
+| **Game-ready** | 3D maths, movement helpers and simple game actions are built in from the start. |
 
 ## ⚡ 30-second tour
 
@@ -64,23 +82,20 @@ when player touches lava_block:
 cargo run -- run examples/hello.vibe
 ```
 
-## 🧩 Architecture
+## 🧭 How Azra works, in plain words
 
-```mermaid
-flowchart LR
-    V[".vibe source"] --> L[Lexer]
-    L --> P[Recursive-descent Parser]
-    P --> A[AST]
-    A --> I[Tree-walking Interpreter]
-    I --> H[Host functions]
-    H --> N["C++ HTTP core"]
-    H --> C[Crypto / Encoding]
-    H --> G[GUI / browser]
-    I --> O[Output / events / timers]
-    N --> S[azra serve / azra gui]
-    I --> W["azra build → standalone .exe"]
-    I --> WASM["WebAssembly playground"]
+```text
+You write plain English (.vibe) — zero brackets
+        ↓
+Azra runs it right away, or builds it into one fast standalone app
+        ↓
+Games · desktop apps · web servers · scripts
+
+Inside Studio & Player, the same Azra scripts run your game logic —
+plain English instead of Luau.
 ```
+
+No heavy setup. Write it in English. Run it, or build it into one app file.
 
 ## 🚀 Install (one command)
 
@@ -96,9 +111,10 @@ irm https://raw.githubusercontent.com/11nawid/azravibe.vibe/main/install/install
 curl -fsSL https://raw.githubusercontent.com/11nawid/azravibe.vibe/main/install/install.sh | sh
 ```
 
-The installer adds `azra` to PATH and sets up VS Code highlighting automatically.
-No Rust, C++ compiler or Visual Studio needed — the stdlib is embedded in the exe.
-To update later, run `azra update` (or just re-run the same installer command).
+The installer adds `azra` to your PATH and sets up VS Code highlighting
+automatically. You do not need Rust or any other tools installed first —
+everything you need is inside the one file. To update later, run
+`azra update` (or just re-run the same installer command).
 
 ## 🚀 Build from source
 
@@ -107,69 +123,71 @@ git clone https://github.com/11nawid/azravibe.vibe.git
 cd azravibe.vibe
 cargo build --release
 
-cargo run -- run examples/hello.vibe       # execute a script
-cargo run -- check examples/game_demo.vibe # syntax check
-cargo run -- repl                          # interactive interpreter
-cargo run -- eval 'say "hi from Azra"'
-cargo test                                 # full test suite
+cargo run -- run examples/hello.vibe       # run a script
+cargo run -- check examples/game_demo.vibe # check for mistakes before you run
+cargo run -- repl                          # friendly try-it-now mode
+cargo run -- eval 'say "hi from Azra"'     # try one line
+cargo test                                 # run all tests
 ```
 
 > The CLI also accepts `azra script.vibe` directly.
 
 <details>
-<summary><b>🛠 CLI commands</b></summary>
+<summary><b>🛠 Everyday commands</b></summary>
 
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `azra run` / `azra check` / `azra eval` | Execute, validate or evaluate a snippet |
-| `azra repl` / bare `azra` | Colored interactive shell (`:help`, `:vars`, `:reset`) |
-| `azra init`, `azra pkg ...` | Manifests, local registry, lockfile, dependencies |
-| `azra test [path]` | Run in-language `test "name":` blocks |
-| `azra fmt [--check]` | 4-space formatter |
-| `azra serve app.vibe --port 8080` | HTTP backend framework |
-| `azra gui-native app.vibe` | Native Win32 GUI (no browser) |
-| `azra gui app.vibe --port 8080` | Browser GUI + auto-open |
-| `azra build app.vibe --out app.exe` | Standalone executable |
-| `azra-lsp` | Language server (VS Code / Neovim clients included) |
+| `azra run` / `azra check` / `azra eval` | Run your app, check it for mistakes, or try one line |
+| `azra repl` / bare `azra` | Friendly try-it-now mode (`:help`, `:vars`, `:reset`) |
+| `azra init`, `azra pkg ...` | Start a project and add extra tools |
+| `azra test [path]` | Run tests written in Azra (`test "name":`) |
+| `azra fmt [--check]` | Tidy your code to the same neat style |
+| `azra serve app.vibe --port 8080` | Run a web server |
+| `azra gui-native app.vibe` | Desktop window app (no browser needed) |
+| `azra gui app.vibe --port 8080` | Window app in your browser + auto-open |
+| `azra build app.vibe --out app.exe` | Build one standalone app file |
+| `azra-lsp` | Editor help while you type (VS Code / Neovim support included) |
 
 </details>
 
-## 🧠 The language at a glance
+## 📖 The language at a glance
 
 <details>
-<summary><b>Core syntax, operators and semantics</b></summary>
+<summary><b>The basics, in plain English</b></summary>
 
 - Blocks: `if`, `otherwise if`, `otherwise`, `repeat`, `for each`, `while`, `define`, `when`, `try`.
-- Math: `+ - * / modulo power`, `sqrt abs round floor ceil`, `min of`, `max of`, `clamp ... between ... and ...`, `lerp ... to ... by ...`.
-- Trig/constants: `pi`, `e`, `sin cos tan asin acos atan atan2`, degrees ↔ radians.
-- Logs: `log of x`, `log base b of x`, `log10 of x`, `exp of x`.
-- Vectors: `vec3`, `dot of`, `cross of`, `magnitude of`, `normalize`, `distance between`, `angle between`.
-- Collections: lists, maps, `set key "k" of m to v`, `item 2 of xs`, `sort`, `reverse`, `clear`.
-- Comments: `note:`, `#`, `/* ... */`. Interpolation: `"HP: {player.health}"`.
-- Integer division truncates; `modulo` is Euclidean; NaN comparisons are errors; overflow is checked.
+  A block starts with `:` and four spaces. There are no brackets anywhere.
+- Maths: `+ - * / modulo power`, plus helpful words like `sqrt`, `min of`, `max of` and `clamp`.
+- Numbers you may need: `pi` and `e`, and angles in degrees or radians.
+- 3D maths for games: `vec3`, `dot of`, `cross of`, `magnitude of`, `normalize`.
+- Lists and maps: `set key "k" of m to v`, `item 2 of xs`, `sort`, `reverse`, `clear`.
+- Comments: `note:`, `#`, `/* ... */`. You can drop a value into text, like `"HP: {player.health}"`.
+- Whole-number division gives a whole number (10 / 4 is 2). Use a decimal, like `4.0`,
+  when you need a fraction.
 
 Full reference: [`docs/language.vibe.txt`](docs/language.vibe.txt).
+Run the guided course in [`learn/`](learn/) to learn step by step.
 </details>
 
-## 📚 Standard library
+## 🧰 Built-in tools, ready out of the box
 
-<details>
-<summary><b>36 modules shipped in <code>std/</code></b></summary>
+You do not need to install anything extra. Azra already comes with helpful tools.
+Pick what your project needs — here is what each one lets you do:
 
-| Area | Modules |
+| What you want to build | Built-in tools that help |
 |---|---|
-| Math & data | `math`, `vec3`, `random`, `query`, `json`, `collections`, `string` |
-| Apps & infra | `config`, `log`, `template`, `auth`, `orm`, `queue`, `cli`, `metrics`, `i18n`, `upload`, `plugin`, `validate` |
-| Web | `http`, `db`, `session`, `middleware`, `ratelimit`, `cache`, `worker`, `mail`, `report`, `chart`, `search`, `schedule`, `state`, `eventbus`, `httpclient`, `security`, `gui` |
-| Testing & I/O | `testing`, `io` |
+| **Games** | 3D maths (`vec3`), random numbers, smooth movement helpers, shapes, simple physics and game actions |
+| **Desktop apps** | Real windows with labels, buttons and text boxes you can click — no browser needed |
+| **Web servers & backends** | A web server, sign-in helpers, saved data, background jobs, sending mail and tidy replies |
+| **Scripts & everyday tools** | Files and folders, settings, helpful logs, command-line tools and tests |
 
-Use them with `use "std/math"` or `use "std/http"`. Installed packages load with `use "package-name/module"`.
-</details>
+Use a tool with one line, for example `use "std/math"` or `use "std/http"`.
+Tools you install yourself load the same way: `use "package-name/module"`.
 
-## 🌐 Backend, GUI & standalone apps
+## 🌐 Web servers, desktop windows & standalone apps
 
 ```vibe
-note: examples/server.vibe — a real backend in Azra
+note: examples/server.vibe — a real web server in Azra
 use "std/http"
 use "std/db"
 
@@ -182,29 +200,30 @@ when http request with req:
 
 ```bash
 azra serve examples/server.vibe --port 8080
-azra gui-native examples/native_gui.vibe --title "Azra GUI"   # native Win32, no browser
-azra gui examples/gui.vibe --port 8080                        # optional browser GUI
-azra build examples/hello.vibe --name myapp --out myapp.exe
+azra gui-native examples/native_gui.vibe --title "Azra GUI"   # desktop window, no browser
+azra gui examples/gui.vibe --port 8080                        # optional browser window
+azra build examples/hello.vibe --name myapp --out myapp.exe   # one standalone app file
 ```
 
-The HTTP core is C++ (`native/azra_net.cpp`) and the **native GUI** core is C++
-(`native/azra_gui.cpp`), both bridged to Rust. `std/nativegui` creates Win32
-labels, buttons and edit boxes, and `when gui event with event:` handles clicks
-without any browser. `azra build` compiles a tiny Rust crate that embeds the
-`.vibe` script into one executable.
+You write plain English. Azra handles the rest:
 
-## 🗺 Roadmap
+- `std/nativegui` shows labels, buttons and text boxes in a real desktop
+  window, and `when gui event with event:` handles clicks — no browser needed.
+- `azra build` packs your app and everything it needs into one fast standalone
+  file. People can run it straight away, with nothing else installed.
 
-The long-term goal is **500 complete frameworks/libraries**. Progress is tracked in
-[`CHANGELOG.md`](CHANGELOG.md) and pushed in reviewed rounds.
+## 🗺 What comes next
 
-- [x] Core language, REPL, packages, LSP, formatter, WASM playground
-- [x] C++ HTTP server/client, backend framework, JSON table store
-- [x] Round 1: config, logging, templates, auth, ORM, jobs, CLI, metrics, i18n, uploads, plugins, validation, GUI, exe builder
-- [x] Round 2: sessions, middleware, rate limiting, cache, workers, mail, reports, charts, search, scheduling, state machines, event bus, REST client, security
-- [x] Round 3: native Win32 GUI, statistics, pagination, cookies, tweening, geometry, matrices, graphs, pathfinding, physics
-- [x] Round 4: sets, stacks, priority queues, URLs, JWT, ledgers, backups, audit logs, formatting, CLI tables, retry and tokens
-- [ ] Rounds 5–N: 500 frameworks total — coming continuously
+Azra grows step by step, with care. Each step adds tested built-in tools,
+clear guides and examples you can run. Progress is tracked in
+[`CHANGELOG.md`](CHANGELOG.md).
+
+- [x] The core language, try-it-now mode, project tools, editor help, tidy-up tool and online playground
+- [x] Web servers, sign-in helpers and simple saved data
+- [x] Desktop windows, background jobs, tests and one-file app builder
+- [ ] **Azravibe Studio (Coming Soon)** — free offline 3D game creator, 100% Pure Rust
+- [ ] **Azravibe Player (Coming Soon)** — small open-source game player for `.azraexpe` files, 100% Pure Rust
+- [ ] More built-in tools for games, apps, web servers and scripts — added step by step
 
 ## 🤝 Support the developer
 
@@ -222,4 +241,5 @@ AI assistant; see [`CONTRIBUTING.md`](CONTRIBUTING.md) for rules and commit conv
 
 ## 📄 License
 
-MIT — see [`LICENSE`](LICENSE). Built with Rust, C++ and Azra itself.
+MIT — see [`LICENSE`](LICENSE). Azra was first built in Rust, then rewritten in
+Azra itself. Free and open source for everyone.
