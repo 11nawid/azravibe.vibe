@@ -21,6 +21,10 @@ Azravibe was first built in Rust. Then it was rewritten in Azravibe itself — s
 can now build itself. It is a general-purpose, self-hosted language: one language
 for almost everything you want to make.
 
+**A `.vibe` file is Azravibe source code** — open it in any text editor, run it with
+`azra run your-file.vibe`, or try it instantly in the
+[online playground](https://azravibe.com/playground).
+
 **Azravibe works in two ways:**
 
 1. **On its own**, outside Studio — to build apps, web servers, command-line
