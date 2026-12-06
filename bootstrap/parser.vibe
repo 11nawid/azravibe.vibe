@@ -27,17 +27,38 @@ define parse_primary with words, pos:
         set n to make_call with name, empty list
         give back pack with n, next + 1
 
-    if t equals "item" or t equals "key":
-        set r1 to parse_primary with words, next
-        set p1 to key "pos" of r1
-        set r2 to parse_primary with words, p1 + 1
-        set args to empty list
-        add key "node" of r1 to args
-        add key "node" of r2 to args
-        set n to make_call with t, args
-        give back pack with n, key "pos" of r2
+    if t equals "last" or t equals "first":
+        set w2 to peek with words, next
+        if w2 equals "item":
+            set w3 to peek with words, next + 1
+            if w3 equals "of":
+                set r to parse_primary with words, next + 2
+                set lst to key "node" of r
+                set args to empty list
+                add lst to args
+                set ln to make_call with "length", args
+                set idx to leaf with "lit", 1
+                if t equals "last":
+                    set idx to ln
+                set args2 to empty list
+                add idx to args2
+                add lst to args2
+                set n to make_call with "item", args2
+                give back pack with n, key "pos" of r
 
-    set of_builtins to ",length,uppercase,lowercase,trim,magnitude,min,max,"
+    if t equals "item" or t equals "key":
+        set r1 to parse_cmp with words, next
+        set p1 to key "pos" of r1
+        set sep to peek with words, p1
+        if sep equals "of":
+            set r2 to parse_primary with words, p1 + 1
+            set args to empty list
+            add key "node" of r1 to args
+            add key "node" of r2 to args
+            set n to make_call with t, args
+            give back pack with n, key "pos" of r2
+
+    set of_builtins to ",length,uppercase,lowercase,trim,magnitude,min,max,keys,"
     set search to "," + t + ","
     if of_builtins contains search:
         set after_word to peek with words, next
@@ -49,7 +70,10 @@ define parse_primary with words, pos:
             set arg_r to parse_primary with words, next + 1
             set args to empty list
             add key "node" of arg_r to args
-            set n to make_call with t, args
+            set call_name to t
+            if t equals "keys":
+                set call_name to "keys of"
+            set n to make_call with call_name, args
             give back pack with n, key "pos" of arg_r
 
     set direct_builtins to ",round,floor,ceil,abs,sqrt,sin,cos,tan,exp,log,log10,normalize,random decimal,current time,"
@@ -150,8 +174,13 @@ define parse_cmp with words, pos:
     if op equals "starts" and op2 equals "with":
         set op to "starts with"
         set known to true
+    if op equals "has" and op2 equals "key":
+        set op to "haskey"
+        set known to true
     set right_at to p + 1
     if op equals "starts with":
+        set right_at to p + 2
+    if op equals "haskey":
         set right_at to p + 2
     if known equals true:
         set right_r to parse_add with words, right_at

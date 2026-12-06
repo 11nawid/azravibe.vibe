@@ -79,6 +79,9 @@ define builtin_call with st, name, args:
     if name equals "length":
         push_to with st, length of first
         give back nothing
+    if name equals "keys of":
+        push_to with st, keys of first
+        give back nothing
     if name equals "uppercase":
         push_to with st, uppercase of first
         give back nothing
@@ -171,6 +174,9 @@ define builtin_call with st, name, args:
         give back nothing
     if name equals "random decimal":
         push_to with st, random decimal
+        give back nothing
+    if name equals "error":
+        set ignored_result to error with first
         give back nothing
 
     error "unknown builtin: " + name
@@ -303,6 +309,23 @@ define execute with code:
             set m to pop_from with st
             set v to pop_from with st
             set key k of m to v
+            add 1 to pc
+            skip next
+        if op equals "haskey":
+            set k to pop_from with st
+            set m to pop_from with st
+            set found to false
+            for each ek in keys of m:
+                if ek equals k:
+                    set found to true
+            push_to with st, found
+            add 1 to pc
+            skip next
+        if op equals "setitem":
+            set v to pop_from with st
+            set l to pop_from with st
+            set i to pop_from with st
+            set item i of l to v
             add 1 to pc
             skip next
         if op equals "call":

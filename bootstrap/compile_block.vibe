@@ -87,6 +87,21 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "set" and second_word equals "item":
+            set to_at to find_to with words
+            set of_at to find_word with words, "of"
+            if of_at greater_than 0:
+                if to_at greater_than of_at:
+                    set idx_r to parse_expr with words, 3
+                    set list_r to parse_expr with words, of_at + 1
+                    set val_r to parse_expr with words, to_at + 1
+                    emit_node with code, key "node" of idx_r
+                    emit_node with code, key "node" of list_r
+                    emit_node with code, key "node" of val_r
+                    emit_op with code, "setitem"
+                    add 1 to i
+                    skip next
+
         if head equals "set" and second_word not_equals "key":
             set to_at to find_to with words
             set name to second_word
@@ -255,6 +270,8 @@ define compile_block with lines, start, base_indent, offset:
         if head equals "repeat":
             add 1 to loop_depth
             set cname to "__i" + loop_depth
+            set ename to "__e" + loop_depth
+            set sname to "__s" + loop_depth
             set range_form to false
             set second_word to ""
             if length of words greater_than 1:
@@ -271,19 +288,47 @@ define compile_block with lines, start, base_indent, offset:
                 set start_r to parse_expr with words, from_at + 1
                 emit_node with code, key "node" of start_r
                 emit_arg with code, "store", cname
+                set end_r to parse_expr with words, to_at + 1
+                emit_node with code, key "node" of end_r
+                emit_arg with code, "store", ename
+                if by_at greater_than 0:
+                    set step_r to parse_expr with words, by_at + 1
+                    emit_node with code, key "node" of step_r
+                    emit_arg with code, "store", sname
+                otherwise:
+                    note: default direction: step +1 when start <= end, else -1.
+                    emit_arg with code, "load", cname
+                    emit_arg with code, "load", ename
+                    emit_op with code, "lte"
+                    set jb to length of code + 1
+                    emit_arg with code, "jf", 0
+                    emit_arg with code, "push", 1
+                    emit_arg with code, "store", sname
+                    set jj to length of code + 1
+                    emit_arg with code, "jmp", 0
+                    patch_arg with code, jb, offset + length of code + 1
+                    emit_arg with code, "push", 0 - 1
+                    emit_arg with code, "store", sname
+                    patch_arg with code, jj, offset + length of code + 1
             otherwise:
                 emit_arg with code, "push", 0
                 emit_arg with code, "store", cname
+                set count_r to parse_expr with words, 2
+                emit_node with code, key "node" of count_r
+                emit_arg with code, "store", ename
             set start_at to offset + length of code + 1
             push_loop with start_at
             emit_arg with code, "load", cname
             if range_form equals true:
-                set end_r to parse_expr with words, to_at + 1
-                emit_node with code, key "node" of end_r
+                note: continue while (k - end) * step <= 0, direction from step sign.
+                emit_arg with code, "load", ename
+                emit_op with code, "sub"
+                emit_arg with code, "load", sname
+                emit_op with code, "mul"
+                emit_arg with code, "push", 0
                 emit_op with code, "lte"
             otherwise:
-                set count_r to parse_expr with words, 2
-                emit_node with code, key "node" of count_r
+                emit_arg with code, "load", ename
                 emit_op with code, "lt"
             set jf_index to length of code + 1
             emit_arg with code, "jf", 0
@@ -296,11 +341,14 @@ define compile_block with lines, start, base_indent, offset:
                 set f to empty map
             set key "continue" of f to offset + length of code + 1
             emit_arg with code, "load", cname
-            if by_at greater_than 0:
-                set step_r to parse_expr with words, by_at + 1
-                emit_node with code, key "node" of step_r
+            if range_form equals true:
+                emit_arg with code, "load", sname
             otherwise:
-                emit_arg with code, "push", 1
+                if by_at greater_than 0:
+                    set step_r to parse_expr with words, by_at + 1
+                    emit_node with code, key "node" of step_r
+                otherwise:
+                    emit_arg with code, "push", 1
             emit_op with code, "add"
             emit_arg with code, "store", cname
             emit_arg with code, "jmp", start_at
@@ -311,6 +359,60 @@ define compile_block with lines, start, base_indent, offset:
             patch_breaks with code, f, offset, end_target
             set i to key "next" of nested
             subtract 1 from loop_depth
+            skip next
+
+        if head equals "error":
+            set r to parse_expr with words, 2
+            emit_node with code, key "node" of r
+            emit_call with code, "error", 1
+            add 1 to i
+            skip next
+
+        if head equals "assert":
+            set opw to ""
+            if length of words greater_than 1:
+                set opw to item 2 of words
+            set cmp_op to ""
+            if opw equals "equals":
+                set cmp_op to "eq"
+            if opw equals "not_equals":
+                set cmp_op to "neq"
+            if opw equals "less_than":
+                set cmp_op to "lt"
+            if opw equals "less_than=":
+                set cmp_op to "lte"
+            if opw equals "greater_than":
+                set cmp_op to "gt"
+            if opw equals "greater_than=":
+                set cmp_op to "gte"
+            if cmp_op not_equals "":
+                set lhs_r to parse_expr with words, 3
+                emit_node with code, key "node" of lhs_r
+                set rhs_r to parse_expr with words, key "pos" of lhs_r
+                emit_node with code, key "node" of rhs_r
+                emit_op with code, cmp_op
+            otherwise:
+                set r to parse_expr with words, 2
+                emit_node with code, key "node" of r
+                set p2 to key "pos" of r
+                if p2 less_than= length of words:
+                    set r2 to parse_expr with words, p2
+                    emit_node with code, key "node" of r2
+                    emit_op with code, "eq"
+            set jf_index to length of code + 1
+            emit_arg with code, "jf", 0
+            set jmp_index to length of code + 1
+            emit_arg with code, "jmp", 0
+            patch_arg with code, jf_index, offset + length of code + 1
+            set msg to "assertion failed:"
+            set wi to 2
+            while wi less_than= length of words:
+                set msg to msg + " " + item wi of words
+                add 1 to wi
+            emit_arg with code, "push", msg
+            emit_call with code, "error", 1
+            patch_arg with code, jmp_index, offset + length of code + 1
+            add 1 to i
             skip next
 
         set second_word to ""

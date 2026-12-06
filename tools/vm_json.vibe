@@ -104,5 +104,20 @@ define vm_parse_json with h:
             set out to host_str_concat with out, one
             add 1 to i
         give back vm_str with out
-    set n to atoi with h
+    set neg to 0
+    set i to 0
+    if c equals 45:
+        set neg to 1
+        set i to 1
+    set n to 0
+    while i less_than len:
+        set ch to host_str_char with h, i + 1
+        if ch less_than 48:
+            stop loop
+        if ch greater_than 57:
+            stop loop
+        set n to n * 10 + ch - 48
+        add 1 to i
+    if neg equals 1:
+        set n to 0 - n
     give back vm_num with n

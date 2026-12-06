@@ -30,6 +30,8 @@ set h_sqrt to 0
 set h_magnitude to 0
 set h_normalize to 0
 set h_cli_args to 0
+set h_error to 0
+set h_exit to 0
 
 define vm_init_names:
     set h_length to host_lit with "length"
@@ -60,11 +62,14 @@ define vm_init_names:
     set h_magnitude to host_lit with "magnitude"
     set h_normalize to host_lit with "normalize"
     set h_cli_args to host_lit with "get_argv"
+    set h_error to host_lit with "error"
+    set h_exit to host_lit with "host_exit"
     give back 0
 
 define vm_char_str with c:
     set p to host_new with 2
     set ignored_result to host_poke with p, c
+    set ignored_result to host_poke_byte with p + 1, 0
     give back p
 
 define vm_list_count with p:
@@ -116,14 +121,65 @@ define vm_key with args, n:
     give back vm_null with
 
 define vm_empty_list:
-    set p to host_new with 264
-    set ignored_result to host_poke with p, 0
+    note: block = [cap][count][items...]; payload points at count.
+    set b to host_new with 272
+    set ignored_result to host_poke with b, 32
+    set ignored_result to host_poke with b + 8, 0
+    set p to b + 8
     give back vm_new with 3, p
 
 define vm_empty_map:
-    set p to host_new with 272
-    set ignored_result to host_poke with p, 0
-    give back vm_new with 4, p
+    note: block = [count][cap][entries...]; cap lives in the old 8-byte gap.
+    set b to host_new with 272
+    set ignored_result to host_poke with b, 0
+    set ignored_result to host_poke with b + 8, 16
+    give back vm_new with 4, b
+
+define vm_list_room with cell, need:
+    note: grow the list block by doubling until cap >= need; keep payload stable.
+    set lp to vm_payload with cell
+    set cap to host_peek with lp - 8
+    if need less_than= cap:
+        give back lp
+    set ncap to cap
+    while ncap less_than need:
+        set ncap to ncap * 2
+    set nb to host_new with 16 + ncap * 8
+    set ignored_result to host_poke with nb, ncap
+    set cnt to host_peek with lp
+    set ignored_result to host_poke with nb + 8, cnt
+    set i to 0
+    while i less_than cnt:
+        set v to host_peek with lp + 8 + i * 8
+        set ignored_result to host_poke with nb + 16 + i * 8, v
+        add 1 to i
+    set np to nb + 8
+    set ignored_result to host_poke with cell + 8, np
+    give back np
+
+define vm_map_room with cell, need:
+    note: grow the map block by doubling until cap >= need; keep payload stable.
+    set mp to vm_payload with cell
+    set cap to host_peek with mp + 8
+    if need less_than= cap:
+        give back mp
+    set ncap to cap
+    while ncap less_than need:
+        set ncap to ncap * 2
+    set nb to host_new with 16 + ncap * 16
+    set cnt to host_peek with mp
+    set ignored_result to host_poke with nb, cnt
+    set ignored_result to host_poke with nb + 8, ncap
+    set i to 0
+    while i less_than cnt:
+        set at to mp + 16 + i * 16
+        set k to host_peek with at
+        set v to host_peek with at + 8
+        set ignored_result to host_poke with nb + 16 + i * 16, k
+        set ignored_result to host_poke with nb + 24 + i * 16, v
+        add 1 to i
+    set ignored_result to host_poke with cell + 8, nb
+    give back nb
 
 define vm_upper with args, n:
     set v to host_peek with args
@@ -185,10 +241,23 @@ define vm_split with args, n:
     set d to host_peek with args + 8
     set h to vm_payload with v
     set sep to vm_payload with d
+    if h equals 0:
+        give back vm_empty_list with
     set out to vm_empty_list with
     set lp to vm_payload with out
     set seplen to host_str_len with sep
     if seplen less_than 1:
+        set n to host_str_len with h
+        if n less_than 1:
+        set i to 0
+        while i less_than n:
+            set ch to host_str_char with h, i + 1
+            set cv to vm_str with vm_char_str with ch
+            set cnt to vm_list_count with lp
+            set lp to vm_list_room with out, cnt + 1
+            set ignored_result to host_poke with lp + 8 + cnt * 8, cv
+            set ignored_result to host_poke with lp, cnt + 1
+            add 1 to i
         give back out
     set start to 1
     set found to host_str_find with h, sep
@@ -196,16 +265,18 @@ define vm_split with args, n:
         set piece to host_str_slice with h, start, found - start
         set pv to vm_str with piece
         set cnt to vm_list_count with lp
+        set lp to vm_list_room with out, cnt + 1
         set ignored_result to host_poke with lp + 8 + cnt * 8, pv
         set ignored_result to host_poke with lp, cnt + 1
         set start to found + seplen
         set found to host_str_find with h + start - 1, sep
         if found greater_than 0:
             add start - 1 to found
-    set restlen to host_str_len with h - start + 1
+    set restlen to host_str_len with h + start - 1
     set rest to host_str_slice with h, start, restlen
     set rv to vm_str with rest
     set cnt to vm_list_count with lp
+    set lp to vm_list_room with out, cnt + 1
     set ignored_result to host_poke with lp + 8 + cnt * 8, rv
     set ignored_result to host_poke with lp, cnt + 1
     give back out

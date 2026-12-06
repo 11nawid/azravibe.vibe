@@ -30,6 +30,25 @@ define vm_to_string with v:
         give back host_lit with "null"
     give back vm_to_json with v
 
+define vm_truth with v:
+    set t to vm_tag with v
+    if t equals 2:
+        give back vm_payload with v
+    if t equals 5:
+        give back 0
+    if t equals 0:
+        set p to vm_payload with v
+        if p equals 0:
+            give back 0
+        give back 1
+    if t equals 1:
+        set h to vm_payload with v
+        set n to host_strlen2 with h
+        if n equals 0:
+            give back 0
+        give back 1
+    give back 1
+
 define vm_print with v:
     set h to vm_to_string with v
     set ignored_result to host_say with h
@@ -59,7 +78,8 @@ define vm_call_builtin with h, n:
         give back vm_empty_map with
     if h equals h_to_json:
         set v to host_peek with ARG_BASE
-        set ignored_result to vm_push_json with v
+        set js to vm_to_json with v
+        give back vm_str with js
     if h equals h_parse_json:
         set v to host_peek with ARG_BASE
         set s to vm_payload with v
@@ -78,16 +98,16 @@ define vm_call_builtin with h, n:
         set v to host_peek with ARG_BASE
         set m to vm_payload with v
         set out to vm_empty_list with
-        set lp to vm_payload with out
         set cnt to vm_list_count with m
+        set lp to vm_list_room with out, cnt
         set i to 0
         while i less_than cnt:
             set at to m + 16 + i * 16
             set kh to host_peek with at
             set kv to vm_str with kh
             set ignored_result to host_poke with lp + 8 + i * 8, kv
+            set ignored_result to host_poke with lp, i + 1
             add 1 to i
-        set ignored_result to host_poke with lp, cnt
         give back out
     if h equals h_min:
         set ap to host_peek with ARG_BASE
@@ -133,6 +153,17 @@ define vm_call_builtin with h, n:
         give back vm_num with a
     if h equals h_cli_args:
         give back vm_cli_args with
+    if h equals h_error:
+        if n greater_than 0:
+            set v to host_peek with ARG_BASE
+            set s to vm_payload with v
+            set ignored_result to host_say with s
+        give back host_exit with 1
+    if h equals h_exit:
+        if n greater_than 0:
+            set v to host_peek with ARG_BASE
+            set c to vm_payload with v
+            give back host_exit with c
     give back vm_null with
 
 define vm_bnum with a, b, op:
@@ -271,13 +302,11 @@ define vm_execute:
             set v to vm_pop
             set t to vm_tag with v
             set p to vm_payload with v
-            if t equals 0:
-                if p equals 0:
-                    set ignored_result to vm_push_bool with 1
-                otherwise:
-                    set ignored_result to vm_push_bool with 0
-            otherwise:
+            set x to vm_truth with v
+            if x equals 1:
                 set ignored_result to vm_push_bool with 0
+            otherwise:
+                set ignored_result to vm_push_bool with 1
         if op equals 16:
             set v to vm_pop
             set t to vm_tag with v
@@ -303,15 +332,31 @@ define vm_execute:
             set v to vm_pop
             set sym to STR_POOL_VA + arg
             set name to vm_env_get with sym
-            set cur to vm_payload with name
-            set t to vm_tag with v
-            if t equals 0:
-                add vm_payload with v to cur
-                set ignored_result to vm_env_set with sym, vm_num with cur
+            set target_tag to vm_tag with name
+            if target_tag equals 3:
+                set lp to vm_payload with name
+                set cnt to vm_list_count with lp
+                set lp to vm_list_room with name, cnt + 1
+                set ignored_result to host_poke with lp + 8 + cnt * 8, v
+                set ignored_result to host_poke with lp, cnt + 1
             otherwise:
-                set s to vm_to_string with v
-                set cur to host_str_concat with cur, s
-                set ignored_result to vm_env_set with sym, vm_str with cur
+                set cur to vm_payload with name
+                set t to vm_tag with v
+                set numeric_add to 0
+                if target_tag equals 0:
+                    if t equals 0:
+                        set numeric_add to 1
+                    otherwise:
+                        set cur to host_num_to_str with cur
+                if target_tag equals 5:
+                    set cur to host_lit with ""
+                if numeric_add equals 1:
+                    add vm_payload with v to cur
+                    set ignored_result to vm_env_set with sym, vm_num with cur
+                otherwise:
+                    set s to vm_to_string with v
+                    set cur to host_str_concat with cur, s
+                    set ignored_result to vm_env_set with sym, vm_str with cur
         if op equals 20:
             set idx to vm_pop
             set lst to vm_pop
@@ -327,16 +372,29 @@ define vm_execute:
             set ignored_result to host_poke with p, cnt - 1
         if op equals 21:
             set data to vm_pop
-            set s to vm_to_string with data
-            set ignored_result to host_write_bytes with STR_POOL_VA + arg, s
+            set dt to vm_tag with data
+            if dt equals 3:
+                set lp to vm_payload with data
+                set cnt to vm_list_count with lp
+                set buf to host_new with cnt
+                set i to 0
+                while i less_than cnt:
+                    set v to host_peek with lp + 8 + i * 8
+                    set b to host_peek with v + 8
+                    set ignored_result to host_poke_byte with buf + i, b
+                    add 1 to i
+                set ignored_result to host_write_buffer with STR_POOL_VA + arg, buf, cnt
+            otherwise:
+                set s to vm_to_string with data
+                set ignored_result to host_write_bytes with STR_POOL_VA + arg, s
         if op equals 22:
             set out to vm_empty_list with
-            set lp to vm_payload with out
-            set i to 0
-            while i less_than cnt:
+            set lp to vm_list_room with out, cnt
+            set i to cnt
+            while i greater_than 0:
+                subtract 1 from i
                 set v to vm_pop
                 set ignored_result to host_poke with lp + 8 + i * 8, v
-                add 1 to i
             set ignored_result to host_poke with lp, cnt
             set ignored_result to vm_push with out
         if op equals 23:
@@ -354,29 +412,44 @@ define vm_execute:
             set mp to vm_payload with m
             set cnt to vm_list_count with mp
             set kh to vm_payload with k
-            set at to mp + 16 + cnt * 16
-            set ignored_result to host_poke with at, kh
-            set ignored_result to host_poke with at + 8, v
-            set ignored_result to host_poke with mp, cnt + 1
+            set i to 0
+            set done to 0
+            while i less_than cnt:
+                set at to mp + 16 + i * 16
+                set keyh to host_peek with at
+                set eqv to host_str_eq with keyh, kh
+                if eqv equals 0:
+                    set ignored_result to host_poke with at + 8, v
+                    set done to 1
+                add 1 to i
+            if done equals 0:
+                set mp to vm_map_room with m, cnt + 1
+                set at to mp + 16 + cnt * 16
+                set ignored_result to host_poke with at, kh
+                set ignored_result to host_poke with at + 8, v
+                set ignored_result to host_poke with mp, cnt + 1
         if op equals 26:
             set sym to STR_POOL_VA + arg
-            set i to 0
-            while i less_than cnt:
+            set i to cnt
+            while i greater_than 0:
                 set v to vm_pop
+                subtract 1 from i
                 set ignored_result to host_poke with ARG_BASE + i * 8, v
-                add 1 to i
             set fn to vm_func_find with sym
             if fn greater_than 0:
                 set fa to host_peek with fn + 8
                 set pp to host_peek with fn + 16
                 set saved to env_count
+                set ignored_result to vm_frame_push with vm_pc + 1, saved
                 set j to 0
                 while j less_than cnt:
                     set pn to STR_POOL_VA + host_peek with pp + j * 8
                     set pv to host_peek with ARG_BASE + j * 8
-                    set ignored_result to vm_env_set with pn, pv
+                    set at to ENV_BASE + env_count * 16
+                    set ignored_result to host_poke with at, pn
+                    set ignored_result to host_poke with at + 8, pv
+                    add 1 to env_count
                     add 1 to j
-                set ignored_result to vm_frame_push with vm_pc + 1, saved
                 set vm_pc to fa
                 skip next
             set r to vm_call_builtin with sym, cnt
@@ -409,6 +482,52 @@ define vm_execute:
                 set ignored_result to vm_push_bool with 1
             otherwise:
                 set ignored_result to vm_push_bool with 0
+        if op equals 30:
+            set b to vm_pop
+            set a to vm_pop
+            set x to vm_truth with a
+            set y to vm_truth with b
+            set r to 0
+            if x equals 1:
+                if y equals 1:
+                    set r to 1
+            set ignored_result to vm_push_bool with r
+        if op equals 31:
+            set b to vm_pop
+            set a to vm_pop
+            set x to vm_truth with a
+            set y to vm_truth with b
+            set r to 0
+            if x equals 1:
+                set r to 1
+            if y equals 1:
+                set r to 1
+            set ignored_result to vm_push_bool with r
+        if op equals 32:
+            set k to vm_pop
+            set m to vm_pop
+            set found to 0
+            set mt to vm_tag with m
+            if mt equals 4:
+                set mp to vm_payload with m
+                set cnt to vm_list_count with mp
+                set kh to vm_payload with k
+                set i to 0
+                while i less_than cnt:
+                    set at to mp + 16 + i * 16
+                    set keyh to host_peek with at
+                    set eqv to host_str_eq with keyh, kh
+                    if eqv equals 0:
+                        set found to 1
+                    add 1 to i
+            set ignored_result to vm_push_bool with found
+        if op equals 33:
+            set v to vm_pop
+            set l to vm_pop
+            set i to vm_pop
+            set p to vm_payload with l
+            set n to vm_payload with i
+            set ignored_result to host_poke with p + n * 8, v
         add 1 to vm_pc
 
 define vm_boot:

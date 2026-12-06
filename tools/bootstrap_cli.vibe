@@ -36,6 +36,10 @@ set key "call" of op_map to 26
 set key "ret" of op_map to 27
 set key "contains" of op_map to 28
 set key "startswith" of op_map to 29
+set key "and" of op_map to 30
+set key "or" of op_map to 31
+set key "haskey" of op_map to 32
+set key "setitem" of op_map to 33
 
 set str_pool to empty list
 set str_seen to empty map
@@ -154,8 +158,6 @@ for each ins in cli_code:
         set a to intern_string with a
     if opname equals "writefile":
         set a to intern_string with a
-    if to json a starts with "\\\"":
-        say "DEBUG string arg:", opname, a
     emit_qword with encoded, codeval
     emit_qword with encoded, a
     emit_qword with encoded, c
@@ -167,8 +169,8 @@ set code_len to length of cli_code
 
 note: the CLI bytecode interns call names into the .idata string pool, while
 note: vm_init_names binds them to .text literals. Rebind them to the CLI pool.
-set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args"
-set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv"
+set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args", "error", "host_exit"
+set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv", "error", "host_exit"
 set fix_src to "\ndefine vm_fix_names:\n"
 repeat with fi from 1 to length of fix_vars:
     set fv to item fi of fix_vars

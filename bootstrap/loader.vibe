@@ -1,7 +1,26 @@
 note: loader.vibe — resolves `use` module imports for the Azra-written compiler.
 use "compiler.vibe"
 
-define resolve_uses_rec with source, seen:
+define dir_of with path:
+    set norm to replace "\\" with "/" in path
+    set parts to split norm by "/"
+    set out to ""
+    set n to length of parts - 1
+    set i to 1
+    while i less_than= n:
+        if i greater_than 1:
+            set out to out + "/"
+        set out to out + item i of parts
+        add 1 to i
+    give back out
+
+define module_file with base, rel:
+    if base equals "":
+        give back rel
+    give back base + "/" + rel
+
+define resolve_uses_rec with source, seen, base:
+    say "L2"
     set lines to split source by "\n"
     set out to ""
     for each ln in lines:
@@ -9,21 +28,33 @@ define resolve_uses_rec with source, seen:
             set parts to split ln by "\""
             if length of parts greater_than= 2:
                 set mod_path to item 2 of parts
-                if mod_path contains ".vibe" equals false:
+                set has_ext to mod_path contains ".vibe"
+                if has_ext equals false:
                     set mod_path to mod_path + ".vibe"
-                if seen has key mod_path equals false:
-                    set key mod_path of seen to true
-                    set mod_src to read file mod_path
-                    set resolved_mod to resolve_uses_rec with mod_src, seen
+                set full to module_file with base, mod_path
+                set full_ok to file exists full
+                if full_ok equals false:
+                    set full to mod_path
+                set seen_hit to seen has key full
+                if seen_hit equals false:
+                    set key full of seen to true
+                    set mod_src to read file full
+                    set child_base to dir_of with full
+                    set resolved_mod to resolve_uses_rec with mod_src, seen, child_base
                     set out to out + resolved_mod + "\n"
             skip next
         set out to out + ln + "\n"
     give back out
 
-define resolve_uses with source:
+define resolve_uses with source, base:
     set seen to empty map
-    give back resolve_uses_rec with source, seen
+    give back resolve_uses_rec with source, seen, base
+
+define compile_program_at with source, base:
+    say "L0"
+    set full_src to resolve_uses with source, base
+    say "L1"
+    give back compile_source with full_src
 
 define compile_program with source:
-    set full_src to resolve_uses with source
-    give back compile_source with full_src
+    give back compile_program_at with source, ""

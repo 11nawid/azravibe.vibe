@@ -15,6 +15,8 @@ define vm_new with tag, payload:
     give back p
 
 define vm_tag with p:
+    if p equals 0:
+        give back 5
     give back host_peek with p
 
 define vm_payload with p:
@@ -33,14 +35,30 @@ define vm_pop:
     give back host_peek with at
 
 define vm_env_set with h, vp:
-    set i to 0
-    while i less_than env_count:
+    note: current frame, then globals (write-through), then append local.
+    set base to 0
+    set gend to 0
+    if frame_ptr greater_than 0:
+        set fi to frame_ptr - 1
+        set fat to FRAME_BASE + fi * 16
+        set base to host_peek with fat + 8
+        set gend to host_peek with FRAME_BASE + 8
+    set i to env_count
+    while i greater_than base:
+        subtract 1 from i
         set at to ENV_BASE + i * 16
         set nm to host_peek with at
         if nm equals h:
             set ignored_result to host_poke with at + 8, vp
             give back 0
-        add 1 to i
+    set i to gend
+    while i greater_than 0:
+        subtract 1 from i
+        set at to ENV_BASE + i * 16
+        set nm to host_peek with at
+        if nm equals h:
+            set ignored_result to host_poke with at + 8, vp
+            give back 0
     set at to ENV_BASE + env_count * 16
     set ignored_result to host_poke with at, h
     set ignored_result to host_poke with at + 8, vp
@@ -48,13 +66,35 @@ define vm_env_set with h, vp:
     give back 0
 
 define vm_env_get with h:
-    set i to 0
-    while i less_than env_count:
+    note: current frame, then globals, then outer frames as last resort.
+    set base to 0
+    set gend to 0
+    if frame_ptr greater_than 0:
+        set fi to frame_ptr - 1
+        set fat to FRAME_BASE + fi * 16
+        set base to host_peek with fat + 8
+        set gend to host_peek with FRAME_BASE + 8
+    set i to env_count
+    while i greater_than base:
+        subtract 1 from i
         set at to ENV_BASE + i * 16
         set nm to host_peek with at
         if nm equals h:
             give back host_peek with at + 8
-        add 1 to i
+    set i to gend
+    while i greater_than 0:
+        subtract 1 from i
+        set at to ENV_BASE + i * 16
+        set nm to host_peek with at
+        if nm equals h:
+            give back host_peek with at + 8
+    set i to base
+    while i greater_than gend:
+        subtract 1 from i
+        set at to ENV_BASE + i * 16
+        set nm to host_peek with at
+        if nm equals h:
+            give back host_peek with at + 8
     give back 0
 
 define vm_func_set with h, addr, params:

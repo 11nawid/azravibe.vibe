@@ -82,6 +82,24 @@ set key "+" of ascii_map to 43
 set key "*" of ascii_map to 42
 set key "%" of ascii_map to 37
 set key "\n" of ascii_map to 10
+set key "\"" of ascii_map to 34
+set key "\\" of ascii_map to 92
+set key "\t" of ascii_map to 9
+set key "\r" of ascii_map to 13
+set key "?" of ascii_map to 63
+set key "'" of ascii_map to 39
+set key ";" of ascii_map to 59
+set key "&" of ascii_map to 38
+set key "#" of ascii_map to 35
+set key "$" of ascii_map to 36
+set key "<" of ascii_map to 60
+set key ">" of ascii_map to 62
+set key "\{" of ascii_map to 123
+set key "\}" of ascii_map to 125
+set key "@" of ascii_map to 64
+set key "~" of ascii_map to 126
+set key "^" of ascii_map to 94
+set key "`" of ascii_map to 96
 
 define emit_byte with out, b:
     set v to b modulo 256
@@ -110,8 +128,11 @@ define emit_dword with out, d:
     emit_byte with out, b3
 
 define emit_qword with out, q:
-    emit_dword with out, q modulo 4294967296
-    emit_dword with out, q / 4294967296
+    set lo to q modulo 4294967296
+    set hi_raw to q - lo
+    set hi to hi_raw / 4294967296
+    emit_dword with out, lo
+    emit_dword with out, hi
 
 define pad_to with out, target:
     while length of out less_than target:

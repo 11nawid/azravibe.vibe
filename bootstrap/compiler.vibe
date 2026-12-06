@@ -51,7 +51,6 @@ define compile_source with source:
             skip next
         add ln to main_lines
         add 1 to i
-
     set whole to compile_block with main_lines, 1, 0, 0
     set main_code to key "code" of whole
     set fn_section to empty list

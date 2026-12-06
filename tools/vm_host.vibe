@@ -102,6 +102,9 @@ define host_num_to_str with n:
         set ignored_result to host_poke_byte with rev + pos - j - 1, c
         add 1 to j
     set ignored_result to host_poke_byte with rev + pos, 0
+    if n less_than 0:
+        set dash to host_lit with "-"
+        give back host_str_concat with dash, rev
     give back rev
 
 define host_str_find with h, sub:
@@ -133,7 +136,7 @@ define host_say with h:
     set ignored_result to WriteFile with handle, SCRATCH + 16, 1, SCRATCH, 0
 
 define host_write_bytes with pathh, datah:
-    set handle to CreateFileA with pathh, 1, 0, 0, 4, 128, 0
+    set handle to CreateFileA with pathh, 1073741824, 1, 0, 4, 128, 0
     if handle equals -1:
         give back 0
     set n to host_strlen2 with datah
@@ -141,8 +144,16 @@ define host_write_bytes with pathh, datah:
     set ignored_result to CloseHandle with handle
     give back 1
 
+define host_write_buffer with pathh, buf, n:
+    set handle to CreateFileA with pathh, 1073741824, 1, 0, 4, 128, 0
+    if handle equals -1:
+        give back 0
+    set ignored_result to WriteFile with handle, buf, n, SCRATCH, 0
+    set ignored_result to CloseHandle with handle
+    give back 1
+
 define host_read_bytes with pathh:
-    set handle to CreateFileA with pathh, 0, 0, 0, 4, 128, 0
+    set handle to CreateFileA with pathh, 2147483648, 1, 0, 4, 128, 0
     if handle equals -1:
         give back 0
     set n to GetFileSize with handle, 0
@@ -197,6 +208,8 @@ define host_arg with i:
     set start to p
     set p to host_skip_token with p
     set len to p - start
+    if len less_than 1:
+        give back 0
     set out to host_new with len + 1
     set ignored_result to host_copy with out, start, len
     set ignored_result to host_poke_byte with out + len, 0
@@ -204,17 +217,18 @@ define host_arg with i:
 
 define vm_cli_args:
     set args to vm_empty_list with
-    set lp to vm_payload with args
     set n to 0
     set i to 0
     while true:
         set a to host_arg with i
         if a equals 0:
             stop loop
-        set ignored_result to host_poke with lp + 8 + n * 8, a
+        set v to vm_str with a
+        set lp to vm_list_room with args, n + 1
+        set ignored_result to host_poke with lp + 8 + n * 8, v
+        set ignored_result to host_poke with lp, n + 1
         add 1 to n
         add 1 to i
-    set ignored_result to host_poke with lp, n
     give back args
 
 define host_exit with code:
