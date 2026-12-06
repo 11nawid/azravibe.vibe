@@ -1,6 +1,6 @@
 ## Variables & Types
 
-Azra lets you store values using the `set` keyword. Types are inferred automatically.
+Azravibe lets you store values using the `set` keyword. Types are inferred automatically.
 
 ### Declaring Variables
 ```vibe

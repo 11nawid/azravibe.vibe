@@ -1,6 +1,6 @@
 ## Functions
 
-Functions let you encapsulate reusable logic. Like Azra itself, they never use parentheses.
+Functions let you encapsulate reusable logic. Like Azravibe itself, they never use parentheses.
 
 ### Defining a Function
 ```vibe

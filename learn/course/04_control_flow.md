@@ -19,7 +19,7 @@ otherwise if age less_than 18:
 otherwise:
     say "Adult"
 ```
-Available comparisons are `equals`, `not_equals`, `less_than`, `less_than=`, `greater_than`, `greater_than=`, plus `is`, `is not`, `contains`, `starts with` and `has key`. Symbolic `>=`, `<`, `>` and `!=` are not part of Azra.
+Available comparisons are `equals`, `not_equals`, `less_than`, `less_than=`, `greater_than`, `greater_than=`, plus `is`, `is not`, `contains`, `starts with` and `has key`. Symbolic `>=`, `<`, `>` and `!=` are not part of Azravibe.
 
 ### While Loop
 ```vibe

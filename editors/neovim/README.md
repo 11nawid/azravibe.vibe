@@ -1,4 +1,4 @@
-# Azra for Neovim
+# Azravibe for Neovim
 
 Attach the `azra-lsp` binary to `.vibe` files. Build it first:
 

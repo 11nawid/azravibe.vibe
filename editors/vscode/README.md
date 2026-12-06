@@ -1,7 +1,7 @@
-# Azra VS Code extension
+# Azravibe VS Code extension
 
 Provides `.vibe` syntax highlighting, an `azra-lsp` language client (diagnostics,
-completion, hover, go-to-definition, formatting) and **Azra: Run Current File**.
+completion, hover, go-to-definition, formatting) and **Azravibe: Run Current File**.
 
 ## Install from source
 

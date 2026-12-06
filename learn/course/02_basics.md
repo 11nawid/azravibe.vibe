@@ -1,6 +1,6 @@
 ## Basic Syntax
 
-Azra programs consist of statements, each ending with a newline. Indentation defines blocks: a header ends with `:` and its body is indented by exactly 4 spaces. Tabs are not allowed.
+Azravibe programs consist of statements, each ending with a newline. Indentation defines blocks: a header ends with `:` and its body is indented by exactly 4 spaces. Tabs are not allowed.
 
 ### Hello World
 ```vibe

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="Azra logo" width="110" />
+<img src="docs/assets/logo.png" alt="Azravibe logo" width="110" />
 
-# Azra <code>.vibe</code>
+# Azravibe <code>.vibe</code>
 
 **A plain-English programming language with zero brackets — for games, apps, web servers and scripts.**
 
@@ -17,27 +17,27 @@
 
 ---
 
-Azra was first built in Rust. Then it was rewritten in Azra itself — so Azra
+Azravibe was first built in Rust. Then it was rewritten in Azravibe itself — so Azravibe
 can now build itself. It is a general-purpose, self-hosted language: one language
 for almost everything you want to make.
 
-**Azra works in two ways:**
+**Azravibe works in two ways:**
 
 1. **On its own**, outside Studio — to build apps, web servers, command-line
    tools and automation scripts.
 2. **Inside Azravibe Studio and Player** — as a safe, plain-English scripting
    language instead of Luau, so game makers write game logic in the same easy
-   English they learned in Azra.
+   English they learned in Azravibe.
 
 ## The three core products
 
-1. **Azra (`.vibe`) — the programming language (available now):** An all-rounder,
+1. **Azravibe (`.vibe`) — the programming language (available now):** An all-rounder,
    plain-English language with zero brackets. Easy enough for a beginner making
    their first game. Powerful enough to build real standalone software — and to
    compile itself.
 2. **Azravibe Studio — the 3D game creator (Coming Soon):** A 100% free,
    open-source, offline 3D game creator built in **100% Pure Rust** — an
-   open-source alternative to Roblox Studio. Games use Azra (`.vibe`) scripts and
+   open-source alternative to Roblox Studio. Games use Azravibe (`.vibe`) scripts and
    save as portable `.azraexpe` files. No forced account. No cloud lock-in.
    *In active development.*
 3. **Azravibe Player — the game player (Coming Soon):** A lightweight,
@@ -47,7 +47,7 @@ for almost everything you want to make.
 
 > Studio and Player are not released yet. There are no downloads for them today.
 
-## ✨ Why Azra?
+## ✨ Why Azravibe?
 
 | | |
 |---|---|
@@ -82,16 +82,16 @@ when player touches lava_block:
 cargo run -- run examples/hello.vibe
 ```
 
-## 🧭 How Azra works, in plain words
+## 🧭 How Azravibe works, in plain words
 
 ```text
 You write plain English (.vibe) — zero brackets
         ↓
-Azra runs it right away, or builds it into one fast standalone app
+Azravibe runs it right away, or builds it into one fast standalone app
         ↓
 Games · desktop apps · web servers · scripts
 
-Inside Studio & Player, the same Azra scripts run your game logic —
+Inside Studio & Player, the same Azravibe scripts run your game logic —
 plain English instead of Luau.
 ```
 
@@ -126,7 +126,7 @@ cargo build --release
 cargo run -- run examples/hello.vibe       # run a script
 cargo run -- check examples/game_demo.vibe # check for mistakes before you run
 cargo run -- repl                          # friendly try-it-now mode
-cargo run -- eval 'say "hi from Azra"'     # try one line
+cargo run -- eval 'say "hi from Azravibe"'     # try one line
 cargo test                                 # run all tests
 ```
 
@@ -140,7 +140,7 @@ cargo test                                 # run all tests
 | `azra run` / `azra check` / `azra eval` | Run your app, check it for mistakes, or try one line |
 | `azra repl` / bare `azra` | Friendly try-it-now mode (`:help`, `:vars`, `:reset`) |
 | `azra init`, `azra pkg ...` | Start a project and add extra tools |
-| `azra test [path]` | Run tests written in Azra (`test "name":`) |
+| `azra test [path]` | Run tests written in Azravibe (`test "name":`) |
 | `azra fmt [--check]` | Tidy your code to the same neat style |
 | `azra serve app.vibe --port 8080` | Run a web server |
 | `azra gui-native app.vibe` | Desktop window app (no browser needed) |
@@ -171,7 +171,7 @@ Run the guided course in [`learn/`](learn/) to learn step by step.
 
 ## 🧰 Built-in tools, ready out of the box
 
-You do not need to install anything extra. Azra already comes with helpful tools.
+You do not need to install anything extra. Azravibe already comes with helpful tools.
 Pick what your project needs — here is what each one lets you do:
 
 | What you want to build | Built-in tools that help |
@@ -187,7 +187,7 @@ Tools you install yourself load the same way: `use "package-name/module"`.
 ## 🌐 Web servers, desktop windows & standalone apps
 
 ```vibe
-note: examples/server.vibe — a real web server in Azra
+note: examples/server.vibe — a real web server in Azravibe
 use "std/http"
 use "std/db"
 
@@ -200,12 +200,12 @@ when http request with req:
 
 ```bash
 azra serve examples/server.vibe --port 8080
-azra gui-native examples/native_gui.vibe --title "Azra GUI"   # desktop window, no browser
+azra gui-native examples/native_gui.vibe --title "Azravibe GUI"   # desktop window, no browser
 azra gui examples/gui.vibe --port 8080                        # optional browser window
 azra build examples/hello.vibe --name myapp --out myapp.exe   # one standalone app file
 ```
 
-You write plain English. Azra handles the rest:
+You write plain English. Azravibe handles the rest:
 
 - `std/nativegui` shows labels, buttons and text boxes in a real desktop
   window, and `when gui event with event:` handles clicks — no browser needed.
@@ -214,7 +214,7 @@ You write plain English. Azra handles the rest:
 
 ## 🗺 What comes next
 
-Azra grows step by step, with care. Each step adds tested built-in tools,
+Azravibe grows step by step, with care. Each step adds tested built-in tools,
 clear guides and examples you can run. Progress is tracked in
 [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -227,7 +227,7 @@ clear guides and examples you can run. Progress is tracked in
 
 ## 🤝 Support the developer
 
-If Azra helps you, please **star the repo**, share it, open issues, or just say hello.
+If Azravibe helps you, please **star the repo**, share it, open issues, or just say hello.
 
 <p align="center">
   <a href="https://www.instagram.com/1n1.nawid/">
@@ -241,5 +241,5 @@ AI assistant; see [`CONTRIBUTING.md`](CONTRIBUTING.md) for rules and commit conv
 
 ## 📄 License
 
-MIT — see [`LICENSE`](LICENSE). Azra was first built in Rust, then rewritten in
-Azra itself. Free and open source for everyone.
+MIT — see [`LICENSE`](LICENSE). Azravibe was first built in Rust, then rewritten in
+Azravibe itself. Free and open source for everyone.

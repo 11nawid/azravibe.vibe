@@ -1,7 +1,7 @@
-/* Azra playground: Monaco editor (with textarea fallback) + WASM interpreter. */
+/* Azravibe playground: Monaco editor (with textarea fallback) + WASM interpreter. */
 
 const EXAMPLES = {
-  "Hello": 'note: your first Azra program\nsay "Hello from Azra!"\n',
+  "Hello": 'note: your first Azravibe program\nsay "Hello from Azravibe!"\n',
   "Math & vectors": [
     'set a to vec3 1, 2, 3',
     'set b to vec3 4, 5, 6',

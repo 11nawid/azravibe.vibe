@@ -1,4 +1,4 @@
-# Install Azra
+# Install Azravibe
 
 One command, no Rust/cargo/Visual Studio needed. Each release contains exactly
 **one executable**: `azra.exe` on Windows, `azra` on Linux/macOS. It includes the
@@ -13,7 +13,7 @@ Open PowerShell and paste:
 irm https://raw.githubusercontent.com/11nawid/azravibe.vibe/main/install/install.ps1 | iex
 ```
 
-This installs `azra.exe` and `azra-lsp.exe` to `%LOCALAPPDATA%\Azra\bin`,
+This installs `azra.exe` and `azra-lsp.exe` to `%LOCALAPPDATA%\Azravibe\bin`,
 adds that folder to your user PATH (new terminals), and installs the `.vibe`
 VS Code extension if `code` is available.
 
@@ -34,7 +34,7 @@ VS Code extension if `code` is on PATH. Restart your shell afterwards.
 - `azra setup-path` — adds the exe's own folder to PATH; installers call this command, so the exe and terminal behave identically
 - Embedded `std/` modules — `use "std/math"` works from any folder, no files needed
 - `azra build app.vibe --out app.exe` — the resulting exe is self-contained and
-  carries the Azra icon; it needs no installed interpreter
+  carries the Azravibe icon; it needs no installed interpreter
 
 ## Update
 

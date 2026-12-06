@@ -1,14 +1,14 @@
-# Introduction to Azra
+# Introduction to Azravibe
 
-Welcome to the **Azra Language** tutorial! This guide will take you from zero knowledge to building real programs, step-by-step, using plain English explanations.
+Welcome to the **Azravibe Language** tutorial! This guide will take you from zero knowledge to building real programs, step-by-step, using plain English explanations.
 
-## What is Azra?
+## What is Azravibe?
 - A lightweight, interpreted scripting language.
 - Designed for teaching programming concepts and for game scripting.
 - Syntax looks like natural English, making it easy to read.
-- Azra scripts use the `.vibe` file extension (the older `.azra` extension is not used by this interpreter).
+- Azravibe scripts use the `.vibe` file extension (the older `.azra` extension is not used by this interpreter).
 
-## How to run Azra code
+## How to run Azravibe code
 1. Build the interpreter from this repository with `cargo build --release`.
 2. Run a script:
    ```bash

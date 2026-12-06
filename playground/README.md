@@ -1,6 +1,6 @@
-# Azra Web Playground
+# Azravibe Web Playground
 
-A browser IDE for Azra: Monaco editor (with a textarea fallback), live
+A browser IDE for Azravibe: Monaco editor (with a textarea fallback), live
 diagnostics-ready source editing, shareable URLs and an interpreter compiled to
 WebAssembly. Nothing is sent to a server — execution happens locally.
 

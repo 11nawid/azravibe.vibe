@@ -1,5 +1,5 @@
 note: Calculator Example (calculator.vibe)
-note: Azra has no keyboard-input primitive, so this example uses set values.
+note: Azravibe has no keyboard-input primitive, so this example uses set values.
 
 note: Import math helpers
 use "math.vibe"

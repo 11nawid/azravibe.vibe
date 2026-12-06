@@ -1,5 +1,5 @@
 ================================================================================
-AZRAVIBE ECOSYSTEM & AZRA (.vibe) PROGRAMMING LANGUAGE SPECIFICATION
+AZRAVIBE ECOSYSTEM & AZRAVIBE (.vibe) PROGRAMMING LANGUAGE SPECIFICATION
 ================================================================================
 
 Reference implementation: `Cargo.toml` v0.0.1 — a tree-walking interpreter in
@@ -9,7 +9,7 @@ actually accepts; README.md is the short-form quick start.
 1. ECOSYSTEM ARCHITECTURE & NAMING
 --------------------------------------------------------------------------------
 - Existing Farsi Language : Azravibe (.azr) -> Persian programming language & RTL IDE
-- New English Language    : Azra (.vibe)    -> General-purpose & game scripting language
+- New English Language    : Azravibe (.vibe)    -> General-purpose & game scripting language
 - Creator Studio          : Azravibe Studio -> 3D rounded-voxel builder, physics & IDE
 - Game Client             : Azravibe Player -> Multiplayer game launcher & runtime
 
@@ -232,7 +232,7 @@ say "System report:", report
 
 5. IMPLEMENTATION, CLI & RUNTIME MODEL
 --------------------------------------------------------------------------------
-Milestone 1 (implemented): Core Azra interpreter
+Milestone 1 (implemented): Core Azravibe interpreter
 - Lexer: tokens for WORD, NUMBER, STRING, INDENT, DEDENT, NEWLINE, punctuation,
   dot, possessive `'s`, and the single-token `less_than=` / `greater_than=`.
 - Parser: recursive descent building an AST, with line-numbered diagnostics and
@@ -297,7 +297,7 @@ Milestone 3 (planned): Azravibe Studio & Azravibe Player
   sieve, Newton-Raphson, quadratics, 3D projectile physics and error handling.
   Two longer demonstrations are also included:
     `09_euler500.vibe`  — smallest N with exactly 2^500500 divisors, computed
-                          entirely in Azra as the product of the 500500
+                          entirely in Azravibe as the product of the 500500
                           smallest p^(2^k) values; result modulo 500500507 is
                           `35407281`. Run it with `azra run` (about 9 s in a
                           release build).
@@ -388,7 +388,7 @@ ative/azra_net.cpp) and
   `button`, `form`, `text_input`, `table`, `css`). The browser is the
   GUI; `azra gui <app.vibe> [--port 8080]` serves it and opens a browser.
 - `azra build <app.vibe> [--name N] [--out P]` generates a Rust crate that
-  embeds the script via `include_str!`, depends on the Azra crate by path,
+  embeds the script via `include_str!`, depends on the Azravibe crate by path,
   compiles with `cargo build --release` and copies out a single executable.
 - Generated apps receive the common host functions through
   `azra::run_source_with_hosts`.
@@ -424,7 +424,7 @@ ative/azra_net.cpp) and
 - Round 4 modules: `std/set`, `std/stack`, `std/priority`, `std/url`,
   `std/jwt`, `std/ledger`, `std/backup`, `std/audit`,
   `std/stringfmt`, `std/cli_table`, `std/retry`, `std/token`.
-- The official Azra logo is `docs/assets/logo.png` (a cleaned, high-resolution
+- The official Azravibe logo is `docs/assets/logo.png` (a cleaned, high-resolution
   version of the community-supplied mark). `docs/assets/icon.ico` is embedded
   as the application icon of executables produced by `azra build` and is also
   used as the playground favicon.
@@ -444,7 +444,7 @@ ative/azra_net.cpp) and
 - `azra build app.vibe --out app.exe` copies the running interpreter and
   appends the script as a validated overlay. The resulting single executable
   runs the script on startup, needs no external tools, and carries the official
-  Azra icon resource.
+  Azravibe icon resource.
 - GitHub Actions builds release binaries for Windows, Linux and macOS on tag
   push; installers download the latest release assets.
 

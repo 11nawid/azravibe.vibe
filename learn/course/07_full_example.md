@@ -63,4 +63,4 @@ Quotient: 4
 ```
 
 ---
-Congratulations! You have completed the Azra language course.
+Congratulations! You have completed the Azravibe language course.
