@@ -13,9 +13,7 @@ define print_help:
 
 define cli_check with path:
     set source to read file path
-    say "M1"
     set code to compile_program_at with source, dir_of with path
-    say "M2"
     say "ok:", path, length of code, "instructions"
 
 define cli_build with path, out:
