@@ -17,7 +17,8 @@ define parse_primary with words, pos:
         give back pack with n, next
     set numeric to is_digit_start with t
     if numeric equals true:
-        set v to parse json t
+        set nt to strip_colon with t
+        set v to parse json nt
         set n to leaf with "lit", v
         give back pack with n, next
 
