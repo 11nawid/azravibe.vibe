@@ -1,4 +1,4 @@
-﻿use "../bootstrap/compiler.vibe"
+use "../bootstrap/compiler.vibe"
 use "../bootstrap/codegen.vibe"
 set src to "define f with x:\n    give back x + 1\nset y to f with 5\nExitProcess with y"
 set code to compile_source with src

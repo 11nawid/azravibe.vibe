@@ -281,6 +281,33 @@ define vm_split with args, n:
     set ignored_result to host_poke with lp, cnt + 1
     give back out
 
+define vm_replace with args, n:
+    set needle to host_peek with args
+    set repl to host_peek with args + 8
+    set src to host_peek with args + 16
+    set nh to vm_payload with needle
+    set rh to vm_payload with repl
+    set sh to vm_payload with src
+    set nl to host_strlen2 with nh
+    if nl less_than 1:
+        give back vm_str with sh
+    set out to host_lit with ""
+    set i to 0
+    set sl to host_strlen2 with sh
+    while i less_than sl:
+        set at to host_str_find with sh + i, nh
+        if at equals 0:
+            set rest to host_str_slice with sh, i + 1, sl - i
+            set out to host_str_concat with out, rest
+            stop loop
+        set pos to at - 1 + i
+        if pos greater_than i:
+            set piece to host_str_slice with sh, i + 1, pos - i
+            set out to host_str_concat with out, piece
+        set out to host_str_concat with out, rh
+        set i to pos + nl
+    give back vm_str with out
+
 define vm_join with args, n:
     set v to host_peek with args
     set d to host_peek with args + 8

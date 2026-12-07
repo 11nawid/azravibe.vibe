@@ -20,7 +20,6 @@ define module_file with base, rel:
     give back base + "/" + rel
 
 define resolve_uses_rec with source, seen, base:
-    say "L2"
     set lines to split source by "\n"
     set out to ""
     for each ln in lines:
@@ -51,9 +50,7 @@ define resolve_uses with source, base:
     give back resolve_uses_rec with source, seen, base
 
 define compile_program_at with source, base:
-    say "L0"
     set full_src to resolve_uses with source, base
-    say "L1"
     give back compile_source with full_src
 
 define compile_program with source:

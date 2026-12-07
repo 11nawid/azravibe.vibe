@@ -400,7 +400,7 @@ set idata_pad to idata_raw + 511
 set idata_pad to idata_pad / 512 * 512
 pad_to with idata, idata_pad
 set idata_raw to length of idata
-set idata_vsize to idata_raw + 8188 + 6291456
+set idata_vsize to idata_raw + 8188 + 268435456
 set img_size to idata_rva + idata_vsize
 set img_tmp to img_size + 4095
 set img_size to img_tmp / 4096 * 4096
