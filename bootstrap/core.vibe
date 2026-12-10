@@ -105,15 +105,13 @@ define tokenize_line with raw:
         set sep to is_separator with ch, in_string
         if sep equals false:
             set current to current + ch
-            skip next
-        if length of current equals 0:
-            skip next
-        set commented to is_comment with current
-        if commented equals true:
-            stop loop
-        set fixed to strip_colon with current
-        add fixed to words
-        set current to ""
+        otherwise:
+            if length of current greater_than 0:
+                set commented to is_comment with current
+                if commented equals false:
+                    set fixed to strip_colon with current
+                    add fixed to words
+                set current to ""
 
     if length of current greater_than 0:
         set commented to is_comment with current
