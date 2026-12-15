@@ -12,7 +12,7 @@ use "repl.vibe"
 define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
-    say "  azra build FILE [--out PATH]  build a native Windows executable"
+    say "  azra build FILE [--name NAME] [--out PATH]  build a native Windows executable"
     say "  azra run FILE                 compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
     say "  azra repl                     open the interactive prompt"
@@ -44,10 +44,70 @@ define cli_check with path:
     set code to compile_source_file with source, path
     say "ok:", path, length of code, "instructions"
 
+define cli_default_build_path with path:
+    set normalized to replace "\\" with "/" in path
+    set leaf to last item of split normalized by "/"
+    set stem to leaf
+    set fields to split leaf by "."
+    if length of fields greater_than 1:
+        set dotfile to leaf starts with "."
+        if dotfile equals false or length of fields greater_than 2:
+            remove item length of fields from fields
+            set stem to join fields with "."
+    give back stem + ".exe"
+
+define cli_create_output_dir with folder:
+    if folder equals "":
+        give back 0
+    set exists to test_is_dir with folder
+    if exists equals true:
+        give back 0
+    set parent to dir_of with folder
+    if parent not_equals folder:
+        set ignored_result to cli_create_output_dir with parent
+    set made to registry_mkdir with folder
+    if made equals 0:
+        error "could not create output directory: " + folder
+    give back 0
+
+define cli_build_args with argv:
+    set count to length of argv
+    set index to 2
+    set source_path to ""
+    set output_path to ""
+    set usage to "usage: azra build FILE [--name NAME] [--out PATH]"
+    while index less_than= count:
+        set arg to item index of argv
+        if arg equals "--name" or arg equals "--out":
+            add 1 to index
+            if index greater_than count:
+                error usage + "; missing value for " + arg
+            set value to item index of argv
+            if value equals "" or value equals "--name" or value equals "--out":
+                error usage + "; missing value for " + arg
+            if arg equals "--out":
+                set output_path to value
+            note: The legacy builder accepts --name but does not use its value.
+        otherwise:
+            if arg starts with "-":
+                error "unknown build option: " + arg
+            if source_path not_equals "":
+                error "unexpected build argument: " + arg
+            set source_path to arg
+        add 1 to index
+    if source_path equals "":
+        error usage
+    if output_path equals "":
+        set output_path to cli_default_build_path with source_path
+    cli_build with source_path, output_path
+    give back 0
+
 define cli_build with path, out:
     set source to cli_read_source with path
     set code to compile_source_file with source, path
     set pe to build_bytecode_exe with code
+    set parent to dir_of with out
+    set ignored_result to cli_create_output_dir with parent
     write pe to file out
     say "built:", out, length of pe, "bytes"
 
@@ -207,18 +267,7 @@ define main with argv:
             cli_run with path
         give back 0
     if command equals "build":
-        if count not_equals 2 and count not_equals 4:
-            error "usage: azra build FILE [--out PATH]"
-        set path to item 2 of argv
-        set out to "app.exe"
-        if count equals 4:
-            set option to item 3 of argv
-            if option not_equals "--out":
-                error "unknown build option: " + option
-            set out to item 4 of argv
-            if out equals "":
-                error "build requires a nonempty output path"
-        cli_build with path, out
+        set ignored_result to cli_build_args with argv
         give back 0
     error "unknown command: " + command + "; run azra --help"
 

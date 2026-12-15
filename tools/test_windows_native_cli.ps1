@@ -61,6 +61,27 @@ $emit = Invoke-Smoke $Compiler @('build',$file,'--out',$out)
 Assert-Smoke ($emit.Exit -eq 0 -and (Test-Path -LiteralPath $out -PathType Leaf)) 'spaced output path'
 $program = Invoke-Smoke $out @()
 Assert-Smoke ($program.Exit -eq 0 -and ($program.Text -replace '\s','') -ceq 'insideoutside') 'generated standalone executable'
+$defaultOut = Join-Path $stage 'source with spaces.exe'
+$named = Invoke-Smoke $Compiler @('build','--name','Display label',$file)
+Assert-Smoke ($named.Exit -eq 0 -and (Test-Path -LiteralPath $defaultOut -PathType Leaf)) 'build accepts legacy --name before source and defaults to source stem'
+$multiDot = Join-Path $stage 'lib.tools.vibe'
+[IO.File]::WriteAllText($multiDot,'say 7')
+$multi = Invoke-Smoke $Compiler @('build',$multiDot)
+Assert-Smoke ($multi.Exit -eq 0 -and (Test-Path -LiteralPath (Join-Path $stage 'lib.tools.exe') -PathType Leaf)) 'default output removes only the final extension'
+$nestedOut = Join-Path $stage 'new dir/deeper/with name.exe'
+$namedNested = Invoke-Smoke $Compiler @('build','--out',$nestedOut,$file,'--name','Display label')
+Assert-Smoke ($namedNested.Exit -eq 0 -and (Test-Path -LiteralPath $nestedOut -PathType Leaf)) 'explicit output wins and creates missing parent directories'
+$nestedRun = Invoke-Smoke $nestedOut @()
+Assert-Smoke ($nestedRun.Exit -eq 0 -and ($nestedRun.Text -replace '\s','') -ceq 'insideoutside') 'nested standalone executable runs'
+$missingName = Invoke-Smoke $Compiler @('build',$file,'--name','--out',$out)
+Assert-Smoke ($missingName.Exit -ne 0 -and $missingName.Text -like '*missing value for --name*') 'build rejects a missing --name value before another flag'
+$extraInput = Invoke-Smoke $Compiler @('build',$file,$multiDot)
+Assert-Smoke ($extraInput.Exit -ne 0 -and $extraInput.Text -like '*unexpected build argument*') 'build rejects a second source'
+$badParent = Join-Path $stage 'not a directory'
+[IO.File]::WriteAllText($badParent,'keep')
+$blockedOut = Join-Path $badParent 'app.exe'
+$blocked = Invoke-Smoke $Compiler @('build',$file,'--out',$blockedOut)
+Assert-Smoke ($blocked.Exit -ne 0 -and [IO.File]::ReadAllText($badParent) -ceq 'keep') 'build does not replace a file that blocks the output directory'
 $unicode = Join-Path $stage 'utf8.vibe'
 $accent = [string][char]0x00e9
 $face = [char]::ConvertFromUtf32(0x1f642)
