@@ -104,6 +104,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($json -join ',') -cne 'true,false') {
             throw "The installed compiler could not distinguish null from malformed JSON: $json"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'validate sample.vibe'), @('use "std/validate"','set rules to empty map','set key "email" of rules to is_email','set row to empty map','set key "email" of row to "missing-at-sign"','try:','    say validate_row with row, rules','if error as issue:','    say issue'))
+        $validation = & $azra run 'validate sample.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($validation -join '').Trim() -cne 'validation failed for email') {
+            throw "The installed compiler could not catch an embedded validation failure: $validation"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

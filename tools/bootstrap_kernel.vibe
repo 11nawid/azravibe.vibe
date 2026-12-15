@@ -211,6 +211,7 @@ define native_rebuild_driver:
     set cli_source to embed_native_std with cli_source, "string", "__AZRA_EMBED_STRING__"
     set cli_source to embed_native_std with cli_source, "search", "__AZRA_EMBED_SEARCH__"
     set cli_source to embed_native_std with cli_source, "json", "__AZRA_EMBED_JSON__"
+    set cli_source to embed_native_std with cli_source, "validate", "__AZRA_EMBED_VALIDATE__"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
     set cli_code to compile_source with cli_source

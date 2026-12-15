@@ -33,6 +33,10 @@ define native_std_source with path:
         set bundled_json to "__AZRA_EMBED_JSON__"
         if bundled_json not_equals "__AZRA_EMBED_JSON__":
             give back bundled_json
+    if path equals "std/validate.vibe":
+        set bundled_validate to "__AZRA_EMBED_VALIDATE__"
+        if bundled_validate not_equals "__AZRA_EMBED_VALIDATE__":
+            give back bundled_validate
     give back ""
 
 define path_is_absolute with path:
