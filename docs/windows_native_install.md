@@ -1,0 +1,44 @@
+# Azravibe native Windows preview
+
+This x64 preview installs a prebuilt, self-hosted Azravibe compiler without Rust,
+Cargo, an administrator account, or a network connection. It does not change
+the public installer, an existing Azravibe installation, or your PATH. It does
+not install the editor extension or promise feature parity with the Rust build.
+
+## Package and install locally
+
+Run these commands from the Azravibe checkout in PowerShell. Use a native
+compiler you have built and tested. The output directory must already exist.
+
+    .\install\package-native-preview.ps1 -Compiler .\target\azra_cli_preview.exe -OutputZip .\target\azravibe-native-preview.zip
+    $azra = .\install\install-native-preview.ps1 -Package .\target\azravibe-native-preview.zip
+    & $azra run .\hello.vibe
+
+The installer checks the SHA-256 digest in the ZIP's adjacent .sha256 file before
+extracting the executable. A digest detects corruption; it does not establish
+the package's origin. Get both files from a trusted source. The default install
+location is $env:LOCALAPPDATA\AzravibePreview\bin; pass -InstallDir to use a
+different directory. If the destination already contains azra.exe, the installer
+stops instead of overwriting it. To uninstall, remove the preview azra.exe.
+
+## Test before promoting the preview
+
+    .\tools\test_windows_native_install.ps1 -Compiler .\target\azra_cli_preview.exe -ExpectVersion
+
+The smoke test installs into a temporary directory, runs a script, builds and
+launches a standalone executable, and verifies that malformed or corrupted
+packages are rejected. With -ExpectVersion it also checks the version and uses a
+path with spaces. Leave that switch off only when testing legacy preview binaries.
+A release still needs a clean Windows x64 installation check without any Rust
+toolchain, plus verification of the normal installation and update workflows.
+
+## Create an Actions preview artifact
+
+Maintainers can manually run the **Windows native preview** workflow in GitHub
+Actions once it is available in the repository. It uses Rust to build the
+reference tool and the first native seed on the runner. It then verifies
+two matching generations rebuilt without Rust on PATH, reruns preview checks on
+the final generation, and uploads only that compiler's ZIP and SHA-256 file.
+Download and extract the workflow artifact wrapper to get both files, then pass
+the inner ZIP to the local preview installer above. This does not publish a
+GitHub release or switch the normal installer.

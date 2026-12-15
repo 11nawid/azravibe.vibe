@@ -1,0 +1,38 @@
+param(
+    [string]$Compiler = 'target/azra_next_windows.exe',
+    [string]$Reference = 'target/release/azra.exe',
+    [switch]$Rebuild
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$pwsh = (Get-Process -Id $PID).Path
+if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Run the native preview checks with PowerShell 7.' }
+
+function Resolve-Compiler([string]$Path) {
+    if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $repo $Path }
+    (Resolve-Path -LiteralPath $Path).Path
+}
+$Compiler = Resolve-Compiler $Compiler
+$Reference = Resolve-Compiler $Reference
+
+function Invoke-Gate([string]$Script, [string[]]$Arguments) {
+    Write-Output "== $Script =="
+    & $pwsh -NoProfile -File (Join-Path $PSScriptRoot $Script) @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Script failed with exit code $LASTEXITCODE." }
+}
+
+Invoke-Gate 'test_windows_compat.ps1' @('-Reference',$Reference,'-Native',$Compiler)
+Invoke-Gate 'test_windows_native_cli.ps1' @('-Compiler',$Compiler)
+Invoke-Gate 'test_native_json.ps1' @('-Native',$Compiler)
+$previousPath = $env:PATH
+try {
+    $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+    if (Get-Command azra,rustc,cargo -ErrorAction SilentlyContinue) {
+        throw 'The isolated installer test can still find an installed Azravibe or Rust tool.'
+    }
+    Invoke-Gate 'test_windows_native_install.ps1' @('-Compiler',$Compiler,'-ExpectVersion')
+    if ($Rebuild) { Invoke-Gate 'verify_native_only.ps1' @('-Seed',$Compiler) }
+} finally { $env:PATH = $previousPath }
+
+Write-Output 'Windows native preview gates passed.'

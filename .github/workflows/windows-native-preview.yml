@@ -1,0 +1,44 @@
+name: Windows native preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-package:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the Rust reference and initial native seed
+        run: |
+          cargo build --locked --release --bin azra
+          if ($LASTEXITCODE -ne 0) { throw 'Rust reference build failed.' }
+          .\tools\build_native_cli.ps1 -HostAzra .\target\release\azra.exe -Out target/azra_preview_seed.exe
+      - name: Prove the native compiler rebuilds without Rust
+        run: |
+          $before = @(Get-ChildItem -Path target -Directory -Filter 'native-only-*' | ForEach-Object FullName)
+          .\tools\verify_windows_native_preview.ps1 -Compiler target/azra_preview_seed.exe -Reference target/release/azra.exe -Rebuild
+          $stages = @(Get-ChildItem -Path target -Directory -Filter 'native-only-*' |
+              Where-Object { $_.FullName -notin $before })
+          if ($stages.Count -ne 1) { throw 'Expected exactly one new native-only proof directory.' }
+          Copy-Item -LiteralPath (Join-Path $stages[0].FullName 'gen3.exe') -Destination target/azra_preview_verified.exe
+      - name: Test and package the verified self-hosted compiler
+        run: |
+          .\tools\verify_windows_native_preview.ps1 -Compiler target/azra_preview_verified.exe -Reference target/release/azra.exe
+          .\install\package-native-preview.ps1 -Compiler target/azra_preview_verified.exe -OutputZip target/azravibe-windows-x64-native-preview.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azravibe-windows-x64-native-preview
+          path: |
+            target/azravibe-windows-x64-native-preview.zip
+            target/azravibe-windows-x64-native-preview.zip.sha256
+          if-no-files-found: error
