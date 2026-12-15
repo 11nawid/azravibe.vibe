@@ -51,6 +51,15 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "fail":
+            if second_word not_equals "with" or length of words less_than 3:
+                error "expected fail with MESSAGE"
+            set failure to parse_expr with words, 3
+            emit_node with code, key "node" of failure
+            emit_op with code, "raise"
+            add 1 to i
+            skip next
+
         if head equals "say":
             set p to 2
             set arg_count to 0

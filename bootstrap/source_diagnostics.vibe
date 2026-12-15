@@ -90,6 +90,12 @@ define validate_source_file with source, path:
                 source_fail with path, number, raw, "expected a target and to in assignment"
             if assignment_to greater_than= length of words:
                 source_fail with path, number, raw, "expected a value after to in assignment"
+        if head equals "fail":
+            if length of words less_than 3:
+                source_fail with path, number, raw, "expected fail with MESSAGE"
+            set connector to item 2 of words
+            if connector not_equals "with":
+                source_fail with path, number, raw, "expected fail with MESSAGE"
         if head equals "say":
             if length of words less_than 2:
                 source_fail with path, number, raw, "expected a value after say"

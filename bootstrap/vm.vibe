@@ -400,6 +400,11 @@ define execute_at with code, st, start:
             push_to with st, ordered
             add 1 to pc
             skip next
+        if op equals "raise":
+            set reason to pop_from with st
+            set message to "" + reason
+            vm_fail with st, message
+            stop loop
         if op equals "say":
             set v to pop_from with st
             say v

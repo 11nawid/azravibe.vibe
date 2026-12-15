@@ -43,6 +43,12 @@ Need ((Has-Location $r 'assertion.vibe' 4 'assertion failed:' '    assert equals
 $errorFile = Fixture 'explicit error.vibe' @('error "deliberate failure"')
 $r = Invoke-Case @('run',$errorFile)
 Need (Has-Location $r 'explicit error.vibe' 1 'deliberate failure' 'error "deliberate failure"') 'explicit runtime failures carry source text' $r
+$explicitFail = Fixture 'fail statement.vibe' @('note: keep this line','say "before"','fail with "stop here"','say "after"')
+$r = Invoke-Case @('run',$explicitFail)
+Need ((Has-Location $r 'fail statement.vibe' 3 'stop here' 'fail with "stop here"') -and $r.Text.Contains('before') -and -not $r.Text.Contains('after')) 'fail with stops execution and reports its original line' $r
+$badFail = Fixture 'bad fail statement.vibe' @('fail with')
+$r = Invoke-Case @('check',$badFail)
+Need ($r.Exit -gt 0 -and $r.Text -like '*bad fail statement.vibe:1: error: expected fail with MESSAGE*') 'check rejects a fail statement without a message' $r
 $unknownCall = Fixture 'bad arity.vibe' @('define id with value:','    give back value','say id with')
 $r = Invoke-Case @('run',$unknownCall)
 Need (Has-Location $r 'bad arity.vibe' 3 'wrong number of arguments for id' 'say id with') 'call-site errors point to the caller' $r
