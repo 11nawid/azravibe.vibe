@@ -39,10 +39,13 @@ define validate_source_file with source, path:
         set clean to trim of raw
         if clean equals "" or clean starts with "#" or clean starts with "note:":
             skip next
-        set scan to source_scan_line with raw
-        if key "open_quote" of scan equals true:
-            source_fail with path, number, raw, "unterminated string"
-        set body to key "body" of scan
+        note: Only lines with quotes or a comment need the character scanner.
+        set body to raw
+        if raw contains "\"" or raw contains "#":
+            set scan to source_scan_line with raw
+            if key "open_quote" of scan equals true:
+                source_fail with path, number, raw, "unterminated string"
+            set body to key "body" of scan
         set parsed to tokenize_line with body
         set words to key "words" of parsed
         if length of words equals 0:
