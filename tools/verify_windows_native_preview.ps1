@@ -1,5 +1,5 @@
 param(
-    [string]$Compiler = 'target/azra_next_windows.exe',
+    [string]$Compiler = 'target/azra_project_test_candidate.exe',
     [string]$Reference = 'target/release/azra.exe',
     [switch]$Rebuild
 )
@@ -25,6 +25,7 @@ function Invoke-Gate([string]$Script, [string[]]$Arguments) {
 Invoke-Gate 'test_windows_compat.ps1' @('-Reference',$Reference,'-Native',$Compiler)
 Invoke-Gate 'test_windows_native_cli.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_json.ps1' @('-Native',$Compiler)
+Invoke-Gate 'test_native_project_tests.ps1' @('-Compiler',$Compiler)
 $previousPath = $env:PATH
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"

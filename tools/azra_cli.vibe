@@ -4,6 +4,7 @@ use "../bootstrap/loader.vibe"
 use "../bootstrap/codegen.vibe"
 use "../bootstrap/vm.vibe"
 use "fmt.vibe"
+use "project_tests.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
@@ -13,7 +14,7 @@ define print_help:
     say "  azra check FILE               check a .vibe program"
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
-    say "  azra test                     run the bootstrap fixtures"
+    say "  azra test [FILE]              run project tests or the bootstrap fixtures"
     say "  azra bootstrap                rebuild the compiler from the source tree"
 
 define print_version:
@@ -101,10 +102,15 @@ define main with argv:
         write rebuilt_native to file "target/azra_native.bin"
         give back 0
     if command equals "test":
-        if count not_equals 1:
-            error "native test currently runs the bootstrap suite without arguments"
-        cli_test with
-        give back 0
+        if count equals 1:
+            cli_test with
+            give back 0
+        if count equals 2:
+            set test_path to item 2 of argv
+            set test_src to cli_read_source with test_path
+            set ignored_result to run_project_tests with test_path, test_src
+            give back 0
+        error "usage: azra test [FILE]"
     if command equals "fmt":
         set ignored_result to cli_format with argv
         give back 0

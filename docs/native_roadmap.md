@@ -20,9 +20,9 @@ separate job of making native Azravibe the default download.
 
 ## Feature-by-feature replacement
 
-1. Developer commands: formatting, interactive REPL, user-authored tests, and
-   project scaffolding. The native test command currently runs compiler
-   fixtures, not arbitrary user suites.
+1. Developer commands: the preview includes formatting and single-file
+   project tests. Multi-file test discovery, an interactive REPL, and project
+   scaffolding still need native implementations.
 2. Core language and diagnostics: collections, modules, UTF-8 text, JSON,
    numeric types, exceptions, event handling, and precise errors. Add a
    comparison case before promoting each behavior.

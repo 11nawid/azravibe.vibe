@@ -1,0 +1,102 @@
+note: Single-file project test support for the native Windows compiler.
+use "../bootstrap/loader.vibe"
+use "../bootstrap/vm.vibe"
+
+define project_test_header with line:
+    set parsed to tokenize_line with line
+    set words to key "words" of parsed
+    set tail to last item of split line by ""
+    if length of words not_equals 2 or tail not_equals ":":
+        error "expected a test header of the form test \"name\":"
+    set label to item 2 of words
+    set quoted to label starts with "\""
+    if quoted equals false:
+        error "project test name must be quoted"
+    set chars to split label by ""
+    set escaped to false
+    set closed to false
+    set p to 2
+    while p less_than= length of chars:
+        set ch to item p of chars
+        if escaped equals true:
+            set escaped to false
+        otherwise:
+            if ch equals "\\":
+                set escaped to true
+            if ch equals "\"":
+                if p not_equals length of chars:
+                    error "unexpected text after project test name"
+                set closed to true
+        add 1 to p
+    if closed equals false:
+        error "unterminated project test name"
+    give back label
+
+define project_test_source with source:
+    set body to empty list
+    set calls to empty list
+    set count to 0
+    set test_open to false
+    set has_body to false
+    for each raw in split source by "\n":
+        set line to trim of raw
+        set is_comment_line to line starts with "note:" or line starts with "#"
+        if line equals "" or is_comment_line equals true:
+            if test_open equals true:
+                add "    " to body
+            otherwise:
+                add raw to body
+            skip next
+        set indented to raw starts with " " or raw starts with "\t"
+        if indented equals false and test_open equals true:
+            if has_body equals false:
+                error "project test has no body"
+            set test_open to false
+        set is_header to line equals "test" or line starts with "test " or line starts with "test\t"
+        if is_header equals true:
+            if indented equals true:
+                error "native project tests must be top-level blocks"
+            set label to project_test_header with line
+            add 1 to count
+            set name to "azra_project_test_generated_" + count
+            add "define " + name + " with azra_project_test_generated_arg:" to body
+            add "say \"RUN\", " + label to calls
+            add name + " with 0" to calls
+            add "say \"PASS\", " + label to calls
+            set test_open to true
+            set has_body to false
+            skip next
+        if test_open equals true:
+            if has_body equals false:
+                set parsed_body to tokenize_line with raw
+                if key "indent" of parsed_body not_equals 4:
+                    error "native project test bodies must start with four spaces"
+            if line equals "give back" or line starts with "give back " or line starts with "give back\t":
+                error "give back is not allowed inside a native project test"
+            set has_body to true
+        add raw to body
+    if test_open equals true and has_body equals false:
+        error "project test has no body"
+    set result to empty map
+    set key "count" of result to count
+    if count equals 0:
+        give back result
+    if source contains "azra_project_test_generated_":
+        error "source uses the reserved native project test prefix azra_project_test_generated_"
+    for each stmt in calls:
+        add stmt to body
+    set key "source" of result to join body with "\n"
+    give back result
+
+define run_project_tests with path, source:
+    set expanded to resolve_uses with source, dir_of with path
+    set tests to project_test_source with expanded
+    set count to key "count" of tests
+    if count equals 0:
+        say "no project test blocks found in", path
+        give back 0
+    set code to compile_source with key "source" of tests
+    say "project tests:", path
+    set ignored_result to execute with code
+    say count, "passed, 0 failed"
+    give back 0

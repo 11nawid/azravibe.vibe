@@ -377,6 +377,9 @@ define execute with code:
             if known equals true:
                 set fn to key name of funcs
                 set params to key "params" of fn
+                set param_count to length of params
+                if cnt not_equals param_count:
+                    error "wrong number of arguments for " + name
                 set frames to key "frames" of st
                 set frame to empty map
                 set oldenv to key "env" of st
@@ -387,7 +390,7 @@ define execute with code:
                 add frame to frames
                 set newenv to empty map
                 set key "__parent" of newenv to oldenv
-                repeat with k from 1 to length of params:
+                repeat with k from 1 to param_count by 1:
                     set pname to item k of params
                     set pv to item k of ordered
                     set key pname of newenv to pv
