@@ -25,8 +25,9 @@ separate job of making native Azravibe the default download.
    history still need native coverage.
 2. Core language and diagnostics: collections, modules, UTF-8 text, JSON,
    numeric types, exceptions, and event handling. Common source errors now
-   identify the original file and line; precise runtime and token locations
-   still need native coverage.
+   identify the original file and line. The interpreter also reports source
+   locations for common runtime errors. Token columns and native executable
+   diagnostics still need coverage.
 3. Standard library and apps: filesystem, clocks, networking, and GUI workflows.
    Verify actual programs, not just whether they compile.
 4. Ecosystem: native local links and an offline versioned registry work for

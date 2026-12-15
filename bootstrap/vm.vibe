@@ -35,6 +35,12 @@ note: current map (shadowing), loads walk the chain, and list or map values
 note: stay shared by reference, matching the old copy semantics for programs.
 
 define vm_fail with st, message:
+    set location to key "location" of st
+    if location not_equals nothing:
+        set path to key "path" of location
+        set number to key "line" of location
+        set excerpt to key "excerpt" of location
+        set message to path + ":" + number + ": runtime error: " + message + "\n    " + excerpt
     if key "recover" of st equals true:
         set key "failure" of st to message
         give back nothing
@@ -217,9 +223,15 @@ define execute with code:
     set st to vm_session with false
     give back execute_at with code, st, 1
 
+define execute_with_origins with code:
+    set st to vm_session with false
+    set key "trace" of st to true
+    give back execute_at with code, st, 1
+
 define execute_at with code, st, start:
     set root_env to key "env" of st
     set recover to key "recover" of st
+    set trace to key "trace" of st
     set key "failure" of st to ""
     set key "stack" of st to empty list
     set key "frames" of st to empty list
@@ -228,6 +240,10 @@ define execute_at with code, st, start:
         set ins to item pc of code
         set op to key "op" of ins
 
+        if op equals "loc":
+            set key "location" of st to key "arg" of ins
+            add 1 to pc
+            skip next
         if op equals "push":
             push_to with st, key "arg" of ins
             add 1 to pc
@@ -255,6 +271,8 @@ define execute_at with code, st, start:
                     set frame to empty map
                     set key "env" of frame to envmap
                     set key "ret" of frame to pc + 1
+                    if trace equals true:
+                        set key "location" of frame to key "location" of st
                     add frame to frames
                     set pc to key "addr" of fn
                     skip next
@@ -415,6 +433,8 @@ define execute_at with code, st, start:
                 set key "ret" of frame to pc + 1
                 set key "child" of frame to true
                 set key "fname" of frame to name
+                if trace equals true:
+                    set key "location" of frame to key "location" of st
                 add frame to frames
                 set newenv to empty map
                 set key "__parent" of newenv to oldenv
@@ -449,6 +469,8 @@ define execute_at with code, st, start:
                 set fname to key "fname" of frame
                 set ret_env to key "env" of frame
                 set ret_pc to key "ret" of frame
+                if trace equals true:
+                    set key "location" of st to key "location" of frame
                 if fname not_equals "env_free":
                     if child_flag equals true:
                         env_free with key "env" of st

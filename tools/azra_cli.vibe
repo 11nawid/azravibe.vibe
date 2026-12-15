@@ -52,8 +52,8 @@ define cli_build with path, out:
 
 define cli_run with path:
     set source to cli_read_source with path
-    set code to compile_source_file with source, path
-    execute with code
+    set code to compile_runtime_file with source, path
+    execute_with_origins with code
 
 define cli_format with argv:
     set count to length of argv

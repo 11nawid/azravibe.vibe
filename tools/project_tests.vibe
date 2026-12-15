@@ -90,15 +90,18 @@ define project_test_source with source:
     give back result
 
 define run_project_tests with path, source:
-    set expanded to resolve_file_uses with source, path
+    set loaded to resolve_runtime_file with source, path
+    set expanded to key "source" of loaded
+    set origins to key "origins" of loaded
     set tests to project_test_source with expanded
     set count to key "count" of tests
     if count equals 0:
         say "no project test blocks found in", path
         give back 0
-    set code to compile_source with key "source" of tests
+    set test_source to key "source" of tests
+    set code to compile_source_with_origins with test_source, origins
     say "project tests:", path
-    set ignored_result to execute with code
+    set ignored_result to execute_with_origins with code
     say count, "passed, 0 failed"
     give back 0
 

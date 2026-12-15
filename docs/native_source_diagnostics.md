@@ -14,7 +14,6 @@ are expanded. Diagnostics apply to `azra check FILE`, `azra run FILE`,
 
 This pass covers incomplete assignments and output statements, unterminated
 strings, malformed or missing module imports, and missing block punctuation
-or bodies. It reports the first source error it finds. Native runtime errors
-and errors reported by the registry have their own diagnostics. The preview
+or bodies. It reports the first source error it finds. See [runtime error locations](native_runtime_locations.md) for interpreted runtime errors. Errors reported by the registry have their own diagnostics. The preview
 does not yet show exact token columns or source locations for every compiler
 or runtime error.

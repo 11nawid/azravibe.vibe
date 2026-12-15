@@ -20,6 +20,8 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if ln has key "origin":
+            emit_arg with code, "loc", key "origin" of ln
         set head to item 1 of words
         set second_word to ""
         if length of words greater_than 1:
@@ -215,6 +217,9 @@ define compile_block with lines, start, base_indent, offset:
                     if after_second equals "if":
                         note: otherwise if COND: compile the condition here
                         note: and jump over the body when it is false.
+                        set else_line to item i of lines
+                        if else_line has key "origin":
+                            emit_arg with code, "loc", key "origin" of else_line
                         set r2 to parse_expr with after_words, 3
                         emit_node with code, key "node" of r2
                         set jf2_index to length of code + 1
@@ -282,6 +287,8 @@ define compile_block with lines, start, base_indent, offset:
 
         if head equals "while":
             set start_at to offset + length of code + 1
+            if ln has key "origin":
+                subtract 1 from start_at
             push_loop with start_at
             set cond_r to parse_expr with words, 2
             emit_node with code, key "node" of cond_r

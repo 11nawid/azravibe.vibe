@@ -24,6 +24,20 @@ define function_end with lines, start:
 
 define compile_source with source:
     set lines to tokenize_source with source
+    give back compile_source_lines with lines
+
+define compile_source_with_origins with source, origins:
+    set lines to tokenize_source with source
+    set number to 0
+    for each ln in lines:
+        add 1 to number
+        if number less_than= length of origins:
+            set location to item number of origins
+            if location not_equals nothing:
+                set key "origin" of ln to location
+    give back compile_source_lines with lines
+
+define compile_source_lines with lines:
     set main_lines to empty list
     set pending to empty list
     set i to 1

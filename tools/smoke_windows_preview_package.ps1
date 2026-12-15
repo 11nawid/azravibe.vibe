@@ -64,6 +64,11 @@ try {
         if ($LASTEXITCODE -eq 0 -or ($diagnostic -join [Environment]::NewLine) -notmatch 'bad syntax\.vibe:2: error: expected a value after to in assignment') {
             throw "The installed compiler did not report the expected source location: $diagnostic"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'runtime fault.vibe'), @('note: original line', 'say 42 / 0'))
+        $runtime = & $azra run 'runtime fault.vibe'
+        if ($LASTEXITCODE -eq 0 -or ($runtime -join [Environment]::NewLine) -notmatch 'runtime fault\.vibe:2: runtime error: division by zero') {
+            throw "The installed interpreter did not report the expected runtime location: $runtime"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

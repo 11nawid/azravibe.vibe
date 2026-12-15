@@ -76,7 +76,7 @@ define module_file with base, rel:
         set stem to base + "/"
     give back normalize_path with stem + path
 
-define resolve_uses_rec with source, seen, base, original_path, diagnostics:
+define resolve_uses_rec with source, seen, base, original_path, diagnostics, origins:
     if diagnostics equals true:
         set ignored_result to validate_source_file with source, original_path
     set lines to split source by "\n"
@@ -110,23 +110,49 @@ define resolve_uses_rec with source, seen, base, original_path, diagnostics:
                     set key full of seen to true
                     set mod_src to read file full
                     set child_base to dir_of with full
-                    set resolved_mod to resolve_uses_rec with mod_src, seen, child_base, full, diagnostics
+                    set resolved_mod to resolve_uses_rec with mod_src, seen, child_base, full, diagnostics, origins
                     add resolved_mod to resolved_pieces
             skip next
         add ln to resolved_pieces
+        if origins not_equals nothing:
+            set location to empty map
+            set key "path" of location to original_path
+            set key "line" of location to line_number
+            set key "excerpt" of location to replace "\r" with "" in ln
+            add location to origins
     add "" to resolved_pieces
+    if origins not_equals nothing:
+        add nothing to origins
     give back join resolved_pieces with "\n"
 
 define resolve_uses with source, base:
     set seen to empty map
-    give back resolve_uses_rec with source, seen, base, "", false
+    give back resolve_uses_rec with source, seen, base, "", false, nothing
 
 define resolve_file_uses with source, path:
     set seen to empty map
     set canonical to normalize_path with path
     set key canonical of seen to true
     set base to dir_of with path
-    give back resolve_uses_rec with source, seen, base, path, true
+    give back resolve_uses_rec with source, seen, base, path, true, nothing
+
+define resolve_runtime_file with source, path:
+    set seen to empty map
+    set canonical to normalize_path with path
+    set key canonical of seen to true
+    set base to dir_of with path
+    set origins to empty list
+    set expanded to resolve_uses_rec with source, seen, base, path, true, origins
+    set result to empty map
+    set key "source" of result to expanded
+    set key "origins" of result to origins
+    give back result
+
+define compile_runtime_file with source, path:
+    set loaded to resolve_runtime_file with source, path
+    set full_src to key "source" of loaded
+    set origins to key "origins" of loaded
+    give back compile_source_with_origins with full_src, origins
 
 define compile_source_file with source, path:
     set full_src to resolve_file_uses with source, path
