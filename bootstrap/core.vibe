@@ -99,6 +99,8 @@ define tokenize_line with raw:
             set current to current + ch
             set escape_next to true
             skip next
+        if ch equals "#" and in_string equals false:
+            stop loop
         set is_quote to ch equals "\""
         if is_quote equals true:
             set in_string to not in_string
