@@ -1,48 +1,78 @@
 note: loader.vibe — resolves `use` module imports for the Azra-written compiler.
 use "compiler.vibe"
+use "local_packages.vibe"
+
+define path_is_absolute with path:
+    if path starts with "/":
+        give back true
+    set chars to split path by ""
+    if length of chars greater_than= 3:
+        if item 2 of chars equals ":" and item 3 of chars equals "/":
+            give back true
+    give back false
 
 define normalize_path with path:
     set norm to replace "\\" with "/" in path
-    set parts to split norm by "/"
-    set out to ""
-    set i to 1
-    while i less_than= length of parts:
-        set p to item i of parts
-        if p equals "..":
-            if out not_equals "":
-                set segs to split out by "/"
-                set out to ""
-                set j to 1
-                while j less_than length of segs:
-                    if j greater_than 1:
-                        set out to out + "/"
-                    set out to out + item j of segs
-                    add 1 to j
-        otherwise:
-            if p not_equals "." and p not_equals "":
-                if out not_equals "":
-                    set out to out + "/"
-                set out to out + p
-        add 1 to i
-    give back out
+    set prefix to ""
+    set absolute to path_is_absolute with norm
+    if norm starts with "//":
+        set prefix to "//"
+    otherwise:
+        if norm starts with "/":
+            set prefix to "/"
+    set out to empty list
+    for each part in split norm by "/":
+        if part equals "." or part equals "":
+            skip next
+        if part equals "..":
+            if length of out greater_than 0:
+                set previous to last item of out
+                if previous not_equals ".." and previous not_equals "" and previous not_equals ":":
+                    set previous_chars to split previous by ""
+                    set count to length of out
+                    set previous_tail to last item of previous_chars
+                    set drive_root to count equals 1 and previous_tail equals ":"
+                    if drive_root equals false:
+                        remove item length of out from out
+                        skip next
+            if absolute equals false:
+                add ".." to out
+            skip next
+        add part to out
+    set joined to join out with "/"
+    if absolute equals true and prefix equals "" and length of out equals 1:
+        give back joined + "/"
+    give back prefix + joined
 
 define dir_of with path:
-    set norm to replace "\\" with "/" in path
+    set norm to normalize_path with path
+    if norm equals "/" or norm equals "//":
+        give back norm
     set parts to split norm by "/"
-    set out to ""
-    set n to length of parts - 1
-    set i to 1
-    while i less_than= n:
-        if i greater_than 1:
-            set out to out + "/"
-        set out to out + item i of parts
-        add 1 to i
-    give back normalize_path with out
+    set leaf to last item of parts
+    if leaf equals "":
+        give back norm
+    if length of parts less_than 2:
+        give back ""
+    remove item length of parts from parts
+    set parent to join parts with "/"
+    if parent equals "" and norm starts with "/":
+        give back "/"
+    set chars to split parent by ""
+    if length of chars equals 2 and last item of chars equals ":":
+        give back parent + "/"
+    give back parent
 
 define module_file with base, rel:
-    if base equals "":
-        give back normalize_path with rel
-    give back normalize_path with base + "/" + rel
+    set path to replace "\\" with "/" in rel
+    set absolute to path_is_absolute with path
+    if base equals "" or absolute equals true:
+        give back normalize_path with path
+    set stem to base
+    set tail to last item of split base by ""
+    if tail not_equals "/":
+        set stem to base + "/"
+    give back normalize_path with stem + path
 
 define resolve_uses_rec with source, seen, base:
     set lines to split source by "\n"
@@ -52,7 +82,9 @@ define resolve_uses_rec with source, seen, base:
             set parts to split ln by "\""
             if length of parts greater_than= 2:
                 set mod_path to item 2 of parts
-                set has_ext to mod_path contains ".vibe"
+                set original_spec to mod_path
+                set suffix to last item of split mod_path by "."
+                set has_ext to suffix equals "vibe"
                 if has_ext equals false:
                     set mod_path to mod_path + ".vibe"
                 set full to module_file with base, mod_path
@@ -61,7 +93,10 @@ define resolve_uses_rec with source, seen, base:
                     set full to normalize_path with mod_path
                     set full_ok to file exists full
                 if full_ok equals false:
-                    error "module not found: " + mod_path
+                    set package_file to lp_resolve_package with base, original_spec
+                    if package_file equals "":
+                        error "module not found: " + mod_path
+                    set full to package_file
                 set seen_hit to seen has key full
                 if seen_hit equals false:
                     set key full of seen to true

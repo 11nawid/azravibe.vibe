@@ -1,0 +1,109 @@
+note: Offline local package commands for the native Azravibe CLI.
+use "../bootstrap/loader.vibe"
+
+define pkg_local_info with owner, alias, path:
+    set base to module_file with owner, path
+    set location to module_file with base, "azra.toml"
+    set parsed to lp_read with location
+    set fields to key "package" of parsed
+    if fields has key "name":
+        set name to lp_string with key "name" of fields, "package name"
+    otherwise:
+        error "missing [package] name in " + location
+    if fields has key "version":
+        set version to lp_string with key "version" of fields, "package version"
+    otherwise:
+        error "missing [package] version in " + location
+    set entry to "main.vibe"
+    if fields has key "entry":
+        set entry to lp_string with key "entry" of fields, "package entry"
+    set valid_entry to lp_local_file with entry
+    if valid_entry equals false:
+        error "package entry must be relative to its own folder: " + alias
+    set suffix_parts to split entry by "."
+    set suffix to last item of suffix_parts
+    if suffix not_equals "vibe":
+        set entry to entry + ".vibe"
+    set entry_path to module_file with base, entry
+    if file exists entry_path:
+        set result to empty map
+        set key "name" of result to name
+        set key "version" of result to version
+        give back result
+    error "package entry not found: " + entry_path
+
+define pkg_check_alias with alias:
+    set chars to split alias by ""
+    if length of chars less_than 1 or length of chars greater_than 64:
+        error "package alias must have 1 to 64 characters"
+    set alnum to "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    set first to item 1 of chars
+    set valid_first to alnum contains first
+    if valid_first equals false:
+        error "package alias must start with an ASCII letter or digit"
+    set alphabet to alnum + "-_"
+    for each c in chars:
+        if alphabet contains c:
+            skip next
+        error "package alias may contain only letters, digits, hyphens, and underscores"
+    give back 0
+
+define pkg_add_local with alias, raw_path:
+    set ignored_result to pkg_check_alias with alias
+    set path to replace "\\" with "/" in raw_path
+    if path equals "" or path contains "\"" or path contains "\n" or path contains "\r" or path contains "\t":
+        error "invalid local package path"
+    set project to lp_read with "azra.toml"
+    set deps to key "dependencies" of project
+    if deps has key alias:
+        error "dependency already exists: " + alias
+    set ignored_result to pkg_local_info with "", alias, path
+    set original to read file "azra.toml"
+    set eol to "\n"
+    if original contains "\r\n":
+        set eol to "\r\n"
+    set added_line to alias + " = \{ path = \"" + path + "\" \}"
+    set normalized to replace "\r\n" with "\n" in original
+    if key "has_dependencies" of project equals true:
+        set output to empty list
+        for each raw_line in split normalized by "\n":
+            add raw_line to output
+            set pieces to split raw_line by "#"
+            set header_piece to item 1 of pieces
+            set header to trim of header_piece
+            if header equals "[dependencies]":
+                add added_line to output
+        set result to join output with eol
+        write result to file "azra.toml"
+    otherwise:
+        set result to original + eol + "[dependencies]" + eol + added_line + eol
+        write result to file "azra.toml"
+    say "linked local package:", alias, "from", path
+    give back 0
+
+define pkg_status_local with do_lock:
+    set project to lp_read with "azra.toml"
+    set deps to key "dependencies" of project
+    set ordered to key "order" of project
+    set rows to empty list
+    set lock to "# Azravibe native local-path lockfile\n"
+    for each alias in ordered:
+        set path to lp_dep_path with alias, key alias of deps
+        set metadata to pkg_local_info with "", alias, path
+        set version to key "version" of metadata
+        set pkg_name to key "name" of metadata
+        set row to alias + " -> " + pkg_name + "@" + version + " (" + path + ")"
+        add row to rows
+        set alias_json to to json alias
+        set version_json to to json version
+        set path_json to to json path
+        set lock to lock + "\n[[package]]\nname = " + alias_json + "\nversion = " + version_json + "\nsource = \"path\"\npath = " + path_json + "\ndepends = \"\"\n"
+    if do_lock equals true:
+        write lock to file "azra.lock"
+        say "validated local packages:", length of rows
+    otherwise:
+        if length of rows equals 0:
+            say "no local dependencies"
+        for each row in rows:
+            say row
+    give back 0

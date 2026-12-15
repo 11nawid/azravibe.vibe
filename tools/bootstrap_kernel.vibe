@@ -89,7 +89,7 @@ define emit_patch_stub with buf, hbase, fn_rva, slot_rva:
 define native_rebuild_driver:
     note: bootstrap_cli.vibe - shared Azravibe native compiler build driver.
 
-    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/azra_vm.vibe"
+    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/local_packages.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/azra_vm.vibe"
 
     set op_map to empty map
     set key "push" of op_map to 1
@@ -165,6 +165,7 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/fmt.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_tests.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_init.vibe"
+    set cli_source to cli_source + source_without_uses with "tools/project_packages.vibe"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
     set cli_code to compile_source with cli_source

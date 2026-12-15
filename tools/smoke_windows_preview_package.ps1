@@ -36,7 +36,13 @@ try {
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'azra.toml' -PathType Leaf)) {
             throw 'The installed compiler could not initialize a project.'
         }
-        [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('test "arithmetic":','    assert equals 6 * 7, 42'))
+        $library = Join-Path $root 'local math'
+        New-Item -ItemType Directory -Path $library | Out-Null
+        [IO.File]::WriteAllLines((Join-Path $library 'azra.toml'), @('[package]', 'name = "math"', 'version = "0.1.0"', 'entry = "math.vibe"'))
+        [IO.File]::WriteAllLines((Join-Path $library 'math.vibe'), @('define product with a, b:', '    give back a * b'))
+        & $azra pkg add math --path '../local math'
+        if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not link a local package.' }
+        [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('use "math"','test "arithmetic":','    set actual to product with 6, 7','    assert equals actual, 42'))
         $result = & $azra test 'sample test.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch '1 passed, 0 failed') {
             throw "The installed compiler could not run a project test: $result"

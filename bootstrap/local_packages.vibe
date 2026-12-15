@@ -1,0 +1,163 @@
+note: Minimal offline local-path package support for the self-hosted loader.
+note: Paths are resolved by the loader; this module does not fetch or copy packages.
+
+define lp_line_value with line:
+    set fields to split line by "="
+    set key_word to trim of item 1 of fields
+    set rest to empty list
+    repeat with i from 2 to length of fields by 1:
+        add item i of fields to rest
+    set value to trim of join rest with "="
+    set result to empty map
+    set key "key" of result to key_word
+    set key "value" of result to value
+    give back result
+
+define lp_manifest with raw:
+    set values to empty map
+    set dependencies to empty map
+    set ordered to empty list
+    set section to ""
+    set has_dependency_section to false
+    set source to replace "\r\n" with "\n" in raw
+    for each raw_line in split source by "\n":
+        set line to trim of raw_line
+        if line equals "" or line starts with "#":
+            skip next
+        if line starts with "[":
+            set header_parts to split line by "#"
+            set header_text to item 1 of header_parts
+            set clean_header to trim of header_text
+            set section to clean_header
+            if clean_header equals "[dependencies]":
+                if has_dependency_section equals true:
+                    error "duplicate [dependencies] section in azra.toml"
+                set has_dependency_section to true
+            skip next
+        if section not_equals "[package]" and section not_equals "[dependencies]":
+            skip next
+        set field to lp_line_value with line
+        set key_word to key "key" of field
+        set value to key "value" of field
+        if key_word equals "" or value equals "":
+            error "invalid entry in azra.toml: " + line
+        if section equals "[dependencies]":
+            if dependencies has key key_word:
+                error "duplicate dependency in azra.toml: " + key_word
+            set key key_word of dependencies to value
+            add key_word to ordered
+        otherwise:
+            set key key_word of values to value
+    set result to empty map
+    set key "package" of result to values
+    set key "dependencies" of result to dependencies
+    set key "order" of result to ordered
+    set key "has_dependencies" of result to has_dependency_section
+    give back result
+
+define lp_string with raw, label:
+    set quoted to split raw by "\""
+    if length of quoted not_equals 3:
+        error "expected a double-quoted value for " + label
+    set head to item 1 of quoted
+    set leading to trim of head
+    if leading not_equals "":
+        error "invalid quoted value for " + label
+    set tail to item 3 of quoted
+    set suffix to trim of tail
+    if suffix not_equals "":
+        set is_comment to suffix starts with "#"
+        if is_comment equals false:
+            error "unexpected text after " + label
+    set value to item 2 of quoted
+    if value equals "":
+        error "empty value for " + label
+    give back value
+
+define lp_dep_path with alias, raw:
+    set quoted to split raw by "\""
+    if length of quoted not_equals 3:
+        error "native dependency " + alias + " must use \{ path = \"../folder\" \}"
+    set head to item 1 of quoted
+    set prefix to replace " " with "" in head
+    set prefix to replace "\t" with "" in prefix
+    if prefix not_equals "\{path=":
+        error "native dependency " + alias + " must use \{ path = \"../folder\" \}"
+    set closing to item 3 of quoted
+    set closing_parts to split closing by "#"
+    set closing_text to item 1 of closing_parts
+    set tail to trim of closing_text
+    if tail not_equals "\}":
+        error "only a local path is supported for native dependency " + alias
+    set path to item 2 of quoted
+    if path equals "":
+        error "missing path for dependency " + alias
+    give back path
+
+define lp_local_file with rel:
+    set norm to replace "\\" with "/" in rel
+    if norm equals "" or norm starts with "/" or norm contains ":":
+        give back false
+    for each part in split norm by "/":
+        if part equals "..":
+            give back false
+    give back true
+
+define lp_read with location:
+    if file exists location:
+        give back lp_manifest with read file location
+    error "package manifest not found: " + location
+
+define lp_project_manifest with base:
+    set cur to base
+    repeat 64 times:
+        set location to module_file with cur, "azra.toml"
+        if file exists location:
+            give back location
+        set parent to dir_of with cur
+        if cur equals "" or parent equals cur:
+            give back ""
+        set cur to parent
+    give back ""
+
+define lp_resolve_package with base, spec:
+    set norm to replace "\\" with "/" in spec
+    set relative_ok to lp_local_file with norm
+    if relative_ok equals false:
+        give back ""
+    set pieces to split norm by "/"
+    set alias to item 1 of pieces
+    set manifest_path to lp_project_manifest with base
+    if manifest_path equals "":
+        give back ""
+    set project to lp_read with manifest_path
+    set deps to key "dependencies" of project
+    if deps has key alias:
+        set path to lp_dep_path with alias, key alias of deps
+        set owner to dir_of with manifest_path
+        set package_dir to module_file with owner, path
+        set package_manifest to module_file with package_dir, "azra.toml"
+        set metadata to lp_read with package_manifest
+        set fields to key "package" of metadata
+        set subpath to ""
+        if length of pieces equals 1:
+            if fields has key "entry":
+                set subpath to lp_string with key "entry" of fields, "package entry"
+            otherwise:
+                set subpath to "main.vibe"
+        otherwise:
+            set subparts to empty list
+            repeat with i from 2 to length of pieces by 1:
+                add item i of pieces to subparts
+            set subpath to join subparts with "/"
+        set entry_ok to lp_local_file with subpath
+        if entry_ok equals false:
+            error "package entry must be relative to its own folder: " + alias
+        set tail_parts to split subpath by "."
+        if last item of tail_parts not_equals "vibe":
+            set subpath to subpath + ".vibe"
+        set location to module_file with package_dir, subpath
+        if file exists location:
+            give back location
+        error "local package module not found: " + location
+    give back ""

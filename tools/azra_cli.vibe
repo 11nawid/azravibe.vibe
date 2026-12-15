@@ -6,6 +6,7 @@ use "../bootstrap/vm.vibe"
 use "fmt.vibe"
 use "project_tests.vibe"
 use "project_init.vibe"
+use "project_packages.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
@@ -18,6 +19,9 @@ define print_help:
     say "  azra test [FILE]              run project tests or the bootstrap fixtures"
     say "  azra init [NAME]              create a new project in this directory"
     say "  azra pkg init [NAME]          alias for azra init"
+    say "  azra pkg add NAME --path DIR  link a local package"
+    say "  azra pkg install              validate local packages and write a lockfile"
+    say "  azra pkg tree                 show local packages"
     say "  azra bootstrap                rebuild the compiler from the source tree"
 
 define print_version:
@@ -118,10 +122,23 @@ define main with argv:
         set name_index to 2
         if command equals "pkg":
             if count less_than 2:
-                error "usage: azra pkg init [NAME]"
+                error "usage: azra pkg init|add|install|tree"
             set subcommand to item 2 of argv
+            if subcommand equals "add":
+                if count not_equals 5:
+                    error "usage: azra pkg add NAME --path DIR"
+                if item 4 of argv not_equals "--path":
+                    error "usage: azra pkg add NAME --path DIR"
+                set ignored_result to pkg_add_local with item 3 of argv, item 5 of argv
+                give back 0
+            if subcommand equals "install" or subcommand equals "tree":
+                if count not_equals 2:
+                    error "usage: azra pkg install|tree"
+                set do_lock to subcommand equals "install"
+                set ignored_result to pkg_status_local with do_lock
+                give back 0
             if subcommand not_equals "init":
-                error "the native preview supports only azra pkg init"
+                error "the native preview supports azra pkg init, add --path, install, and tree"
             set name_index to 3
         if count greater_than name_index:
             error "usage: azra init [NAME] or azra pkg init [NAME]"

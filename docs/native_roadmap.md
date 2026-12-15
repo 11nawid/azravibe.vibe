@@ -28,8 +28,9 @@ separate job of making native Azravibe the default download.
    comparison case before promoting each behavior.
 3. Standard library and apps: filesystem, clocks, networking, and GUI workflows.
    Verify actual programs, not just whether they compile.
-4. Ecosystem: package management, language server, VS Code setup, updating,
-   and Windows installers. Keep the legacy package clearly labeled.
+4. Ecosystem: the preview links local path packages; registry and version
+   resolution, the language server, VS Code setup, updating,
+   and Windows installers still need native coverage. Keep the legacy package clearly labeled.
 5. Platform parity: Linux and macOS require their own executable formats and
    host integration. Windows success does not establish support on either.
 
