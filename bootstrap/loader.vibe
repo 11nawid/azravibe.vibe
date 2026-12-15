@@ -4,6 +4,13 @@ use "local_packages.vibe"
 use "registry_packages.vibe"
 use "source_diagnostics.vibe"
 
+define native_std_source with path:
+    if path equals "std/pagination.vibe":
+        set bundled_pagination to "__AZRA_EMBED_PAGINATION__"
+        if bundled_pagination not_equals "__AZRA_EMBED_PAGINATION__":
+            give back bundled_pagination
+    give back ""
+
 define path_is_absolute with path:
     if path starts with "/":
         give back true
@@ -93,6 +100,16 @@ define resolve_uses_rec with source, seen, base, original_path, diagnostics, ori
                 set has_ext to suffix equals "vibe"
                 if has_ext equals false:
                     set mod_path to mod_path + ".vibe"
+                if mod_path starts with "std/":
+                    set builtin_source to native_std_source with mod_path
+                    if builtin_source not_equals "":
+                        set virtual_path to "std://" + mod_path
+                        if seen has key virtual_path:
+                            skip next
+                        set key virtual_path of seen to true
+                        set builtin_code to resolve_uses_rec with builtin_source, seen, "", virtual_path, diagnostics, origins
+                        add builtin_code to resolved_pieces
+                        skip next
                 set full to module_file with base, mod_path
                 set full_ok to file exists full
                 if full_ok equals false:

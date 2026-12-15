@@ -69,6 +69,11 @@ try {
         if ($LASTEXITCODE -eq 0 -or ($runtime -join [Environment]::NewLine) -notmatch 'runtime fault\.vibe:2: runtime error: division by zero') {
             throw "The installed interpreter did not report the expected runtime location: $runtime"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'pagination.vibe'), @('use "std/pagination"','use "std/pagination.vibe"','set values to 1, 2, 3, 4','set second to page_of with values, 2, 2','say item 1 of second, item 2 of second'))
+        $pages = & $azra run 'pagination.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($pages -join '').Trim() -cne '3 4') {
+            throw "The installed compiler could not use its embedded standard library: $pages"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
