@@ -84,6 +84,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($stack -join ',') -cne '42,0') {
             throw "The installed compiler could not use its embedded stack module: $stack"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'callback.vibe'), @('use "std/collections"','define twice with n:','    give back n * 2','set input to range with 3','set mapped to map_list with input, twice','say join mapped with ","'))
+        $mapResult = & $azra run 'callback.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($mapResult -join '').Trim() -cne '0,2,4') {
+            throw "The installed compiler could not map with an embedded-library callback: $mapResult"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

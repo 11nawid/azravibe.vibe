@@ -17,6 +17,10 @@ define native_std_source with path:
         set bundled_stack to "__AZRA_EMBED_STACK__"
         if bundled_stack not_equals "__AZRA_EMBED_STACK__":
             give back bundled_stack
+    if path equals "std/collections.vibe":
+        set bundled_collections to "__AZRA_EMBED_COLLECTIONS__"
+        if bundled_collections not_equals "__AZRA_EMBED_COLLECTIONS__":
+            give back bundled_collections
     give back ""
 
 define path_is_absolute with path:
