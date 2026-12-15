@@ -51,6 +51,9 @@ Fixture 'try_missing_handler.vibe' @('try:','    say "not run"')
 Fixture 'embedded_search.vibe' @('use "std/search"','set row to empty map','set key "title" of row to "Hello"','set key "body" of row to "Another HELLO"','set rows to empty list','add row to rows','set fields to "title", "body"','set hits to search with rows, fields, "heLLo"','say score with row, fields, "hello"','say length of hits','say highlight with "Hello world", "WORLD"','say highlight with "Hello world", "missing"')
 Fixture 'embedded_json.vibe' @('use "std/json"','say is_json with "null"','say is_json with "[1,]"','say decode with "null"','set values to 1, 2','say encode with values')
 Fixture 'embedded_validate.vibe' @('use "std/validate"','say required with null','say required with "hello"','say min_length with "hello", 5','say is_number with "36"','say is_number with "no"','set rules to empty map','set key "email" of rules to is_email','set row to empty map','set key "email" of row to "hello@example.test"','say validate_row with row, rules','set key "email" of row to "missing-at-sign"','try:','    say validate_row with row, rules','if error as issue:','    say issue')
+Fixture 'interpolated_strings.vibe' @('set person to empty map','set key "name" of person to "Nawid"','set n to 7','say "Hello { person.name } #{n}"','say "\{raw\} {n} \{n\}"','set rendered to "{n}"','say length of rendered')
+Fixture 'unterminated_interpolation.vibe' 'say "missing {value"'
+Fixture 'invalid_interpolation.vibe' 'say "bad {value + 1}"'
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -99,7 +102,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('remove_map_key',("first,last`nfalse`nfirst,last,after`n3")),@('remove_value',("1,2,3`n-5`nb,a")),@('embedded_strings',("ababab`n..cat`ncat..`ntrue`nfalse`ntrue`ntrue`nfalse`ntrue`nfalse`nhello")),@('try_in_function',("bad 7`narity caught")),@('nested_try',("inner`nouter`n[]")),@('try_control',("normal`ncaught")),@('embedded_search',("2`n1`ntrue`nfalse")),@('embedded_json',("true`nfalse`nnull`n[1,2]")),@('embedded_validate',("false`ntrue`ntrue`ntrue`nfalse`ntrue`nvalidation failed for email")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('remove_map_key',("first,last`nfalse`nfirst,last,after`n3")),@('remove_value',("1,2,3`n-5`nb,a")),@('embedded_strings',("ababab`n..cat`ncat..`ntrue`nfalse`ntrue`ntrue`nfalse`ntrue`nfalse`nhello")),@('try_in_function',("bad 7`narity caught")),@('nested_try',("inner`nouter`n[]")),@('try_control',("normal`ncaught")),@('embedded_search',("2`n1`ntrue`nfalse")),@('embedded_json',("true`nfalse`nnull`n[1,2]")),@('embedded_validate',("false`ntrue`ntrue`ntrue`nfalse`ntrue`nvalidation failed for email")),@('interpolated_strings',("Hello Nawid #7`n{raw} 7 {n}`n1")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)
@@ -160,6 +163,11 @@ try {
     Result 'check rejects a try without a handler' ($noCatch.Exit -gt 0 -and $noCatch.Text -like '*expected if error as NAME*') "$($noCatch.Exit) ($($noCatch.Text))"
     $badTryBuild = Run-Case $Native @('build','try_in_function.vibe','--out','try-output.exe')
     Result 'standalone build rejects try rather than dropping it' ($badTryBuild.Exit -gt 0 -and $badTryBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'try-output.exe')) "$($badTryBuild.Exit) ($($badTryBuild.Text))"
+    foreach ($badString in @('unterminated_interpolation.vibe','invalid_interpolation.vibe')) {
+        $left = Run-Case $Reference @('check',$badString)
+        $right = Run-Case $Native @('check',$badString)
+        Result "check rejects $badString" ($left.Exit -gt 0 -and $right.Exit -gt 0 -and $right.Text -like '*interpolation*') "Rust=$($left.Exit); native=$($right.Exit) ($($right.Text))"
+    }
     foreach ($file in @('missing.vibe','invalid.vibe')) {
         foreach ($verb in @('check','run')) {
             $a = Run-Case $Reference @($verb,$file)

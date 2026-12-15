@@ -102,7 +102,7 @@ define vm_to_json with v:
                     if t equals 3:
                         set ignored_result to vm_json_append with buf, "["
                     otherwise:
-                        set ignored_result to vm_json_append with buf, "{"
+                        set ignored_result to vm_json_append with buf, "\{"
                     set node to host_new with 32
                     set ignored_result to host_poke with node, frame
                     set ignored_result to host_poke with node + 8, p

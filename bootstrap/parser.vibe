@@ -1,6 +1,98 @@
 use "core.vibe"
 note: parser.vibe — expression parser and AST builders, written in Azra.
 
+define interpolation_path with raw:
+    set requested to trim of raw
+    if requested equals "":
+        error "empty string interpolation"
+    if requested starts with "." or requested contains "..":
+        error "invalid string interpolation path"
+    set dot_end to last item of split requested by ""
+    if dot_end equals ".":
+        error "invalid string interpolation path"
+    set parts to split requested by "."
+    if length of parts greater_than 256:
+        error "string interpolation path is too long"
+    set letters to "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    set allowed to letters + "0123456789"
+    set expression to nothing
+    for each segment in parts:
+        set chars to split segment by ""
+        if length of chars equals 0:
+            error "invalid string interpolation path"
+        set first_char to item 1 of chars
+        if letters contains first_char equals false:
+            error "invalid string interpolation path"
+        for each c in chars:
+            set allowed_char to allowed contains c
+            if allowed_char equals false:
+                error "invalid string interpolation path"
+        if expression equals nothing:
+            set expression to leaf with "var", segment
+        otherwise:
+            set operands to empty list
+            set lookup_key to leaf with "lit", segment
+            add lookup_key to operands
+            add expression to operands
+            set expression to make_call with "key", operands
+    give back expression
+
+define interpolation_append_text with expression, raw:
+    if raw equals "":
+        give back expression
+    set quoted_piece to "\"" + raw + "\""
+    set decoded to unquote with quoted_piece
+    set literal_text to leaf with "lit", decoded
+    give back branch with "add", expression, literal_text
+
+define parse_string_expression with token:
+    set has_brace to token contains "\{"
+    if has_brace equals false:
+        set text_value to unquote with token
+        give back leaf with "lit", text_value
+    set chars to split token by ""
+    set limit to length of chars - 1
+    set at to 2
+    set literal_piece to ""
+    set expression to leaf with "lit", ""
+    set inserts to 0
+    while at less_than= limit:
+        set c to item at of chars
+        if c equals "\\":
+            set literal_piece to literal_piece + c
+            add 1 to at
+            if at less_than= limit:
+                set literal_piece to literal_piece + item at of chars
+            add 1 to at
+            skip next
+        if c equals "\{":
+            set expression to interpolation_append_text with expression, literal_piece
+            set literal_piece to ""
+            set path to ""
+            set closed to false
+            add 1 to at
+            while at less_than= limit:
+                set d to item at of chars
+                add 1 to at
+                if d equals "\}":
+                    set closed to true
+                    stop loop
+                set path to path + d
+            if closed equals false:
+                error "unterminated string interpolation"
+            add 1 to inserts
+            if inserts greater_than 256:
+                error "too many string interpolations"
+            set insert_node to interpolation_path with path
+            set expression to branch with "add", expression, insert_node
+            skip next
+        set literal_piece to literal_piece + c
+        add 1 to at
+    if inserts equals 0:
+        set text_value to unquote with token
+        give back leaf with "lit", text_value
+    give back interpolation_append_text with expression, literal_piece
+
 define parse_primary with words, pos:
     set t to peek with words, pos
     set next to pos + 1
@@ -12,8 +104,7 @@ define parse_primary with words, pos:
         give back pack with n, next
     set quoted to is_quoted with t
     if quoted equals true:
-        set v to unquote with t
-        set n to leaf with "lit", v
+        set n to parse_string_expression with t
         give back pack with n, next
     set numeric to is_digit_start with t
     if numeric equals true:
