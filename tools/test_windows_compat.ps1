@@ -29,6 +29,7 @@ Fixture 'invalid_clear.vibe' @('set bad to 4','clear bad')
 Fixture 'embedded_stack.vibe' @('use "std/stack"','set values to empty list','set values to push with values, 42','say peek with values','say pop with values','say size with values','say pop with values','set values to push with values, 7','set ignored_result to clear_stack with values','say size with values')
 Fixture 'reverse_lists.vibe' @('set bag to 1, 2, 3','set linked to bag','reverse bag','say join linked with ","','add 4 to linked','reverse linked','say join bag with ","','set empty_bag to empty list','reverse empty_bag','say length of empty_bag','set singleton to empty list','add 9 to singleton','reverse singleton','say item 1 of singleton')
 Fixture 'invalid_reverse.vibe' @('set bad to empty map','reverse bad')
+Fixture 'ordered_strings.vibe' @('say "a" less_than "b"','say "z" greater_than "apple"','say "app" less_than "apple"','say "same" less_than "same"','say "same" greater_than= "same"','say "" less_than "a"','say "b" less_than "a"')
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -77,7 +78,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)

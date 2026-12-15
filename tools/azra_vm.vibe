@@ -269,8 +269,12 @@ define vm_bcmp with a, b, op:
             give back vm_bool with 1
         give back vm_bool with 0
     if t equals 1:
-        set e to host_str_eq with x, y
-        set x to e
+        if op greater_than 10:
+            set order to host_str_order with x, y
+            set x to order
+        otherwise:
+            set e to host_str_eq with x, y
+            set x to e
         set y to 0
     if op equals 9:
         give back vm_bool with x equals y

@@ -377,18 +377,24 @@ define host_walk_entries with path_ptr:
                 give back result
             give back vm_null with
 
-define host_path_less with a_ptr, b_ptr:
+define host_str_order with a_ptr, b_ptr:
     set offset to 0
     while 1 equals 1:
         set av to host_byte with a_ptr + offset
         set bv to host_byte with b_ptr + offset
         if av less_than bv:
-            give back 1
+            give back -1
         if av greater_than bv:
-            give back 0
+            give back 1
         if av equals 0:
             give back 0
         add 1 to offset
+
+define host_path_less with a_ptr, b_ptr:
+    set order to host_str_order with a_ptr, b_ptr
+    if order less_than 0:
+        give back 1
+    give back 0
 
 define host_run_test_file with file_ptr:
     set exe_ptr to host_new with 32768
