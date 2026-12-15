@@ -338,6 +338,11 @@ define execute_at with code, st, start:
             clear collection
             add 1 to pc
             skip next
+        if op equals "reverse":
+            set collection to pop_from with st
+            reverse collection
+            add 1 to pc
+            skip next
         if op equals "removeitem":
             set idx to pop_from with st
             set lst to pop_from with st

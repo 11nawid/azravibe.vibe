@@ -696,6 +696,22 @@ define vm_execute:
                     set ignored_result to host_exit with 1
             set payload to vm_payload with collection
             set ignored_result to host_poke with payload, 0
+        if op equals 37:
+            set collection to vm_pop
+            set collection_type to vm_tag with collection
+            if collection_type not_equals 3:
+                set ignored_result to host_say with "reverse requires a list"
+                set ignored_result to host_exit with 1
+            set items to vm_payload with collection
+            set left to 1
+            set right to vm_list_count with items
+            while left less_than right:
+                set first_value to vm_list_item with items, left
+                set last_value to vm_list_item with items, right
+                set ignored_result to host_poke with items + left * 8, last_value
+                set ignored_result to host_poke with items + right * 8, first_value
+                add 1 to left
+                subtract 1 from right
         add 1 to vm_pc
 
 define vm_boot:

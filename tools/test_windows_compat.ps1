@@ -27,6 +27,8 @@ Fixture 'embedded_set.vibe' @('use "std/set"','set left to 1, 1, 2, 3','set righ
 Fixture 'clear_collections.vibe' @('set items to 1, 2','set alias_items to items','clear alias_items','add 3 to items','say length of alias_items, item 1 of alias_items','set fields to empty map','set key "old" of fields to 4','set alias_fields to fields','clear alias_fields','set key "new" of fields to 5','say length of alias_fields, key "new" of alias_fields')
 Fixture 'invalid_clear.vibe' @('set bad to 4','clear bad')
 Fixture 'embedded_stack.vibe' @('use "std/stack"','set values to empty list','set values to push with values, 42','say peek with values','say pop with values','say size with values','say pop with values','set values to push with values, 7','set ignored_result to clear_stack with values','say size with values')
+Fixture 'reverse_lists.vibe' @('set bag to 1, 2, 3','set linked to bag','reverse bag','say join linked with ","','add 4 to linked','reverse linked','say join bag with ","','set empty_bag to empty list','reverse empty_bag','say length of empty_bag','set singleton to empty list','add 9 to singleton','reverse singleton','say item 1 of singleton')
+Fixture 'invalid_reverse.vibe' @('set bad to empty map','reverse bad')
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -75,7 +77,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)
@@ -101,6 +103,11 @@ try {
     Result 'clear rejects a non-collection without crashing' ($badClearRef.Exit -gt 0 -and $badClearNative.Exit -gt 0 -and $badClearNative.Text -like '*clear requires*') "Rust=$($badClearRef.Exit); native=$($badClearNative.Exit) ($($badClearNative.Text))"
     $badClearBuild = Run-Case $Native @('build','clear_collections.vibe','--out','clear-output.exe')
     Result 'standalone build rejects clear rather than dropping it' ($badClearBuild.Exit -gt 0 -and $badClearBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'clear-output.exe')) "$($badClearBuild.Exit) ($($badClearBuild.Text))"
+    $badReverseRef = Run-Case $Reference @('run','invalid_reverse.vibe')
+    $badReverseNative = Run-Case $Native @('run','invalid_reverse.vibe')
+    Result 'reverse rejects a non-list without crashing' ($badReverseRef.Exit -gt 0 -and $badReverseNative.Exit -gt 0 -and $badReverseNative.Text -like '*reverse requires a list*') "Rust=$($badReverseRef.Exit); native=$($badReverseNative.Exit) ($($badReverseNative.Text))"
+    $badReverseBuild = Run-Case $Native @('build','reverse_lists.vibe','--out','reverse-output.exe')
+    Result 'standalone build rejects reverse rather than dropping it' ($badReverseBuild.Exit -gt 0 -and $badReverseBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'reverse-output.exe')) "$($badReverseBuild.Exit) ($($badReverseBuild.Text))"
     foreach ($file in @('missing.vibe','invalid.vibe')) {
         foreach ($verb in @('check','run')) {
             $a = Run-Case $Reference @($verb,$file)

@@ -69,12 +69,12 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
-        if head equals "clear":
+        if head equals "clear" or head equals "reverse":
             if length of words less_than 2:
-                error "expected a collection after clear"
+                error "expected a collection after " + head
             set target_expr to parse_expr with words, 2
             emit_node with code, key "node" of target_expr
-            emit_op with code, "clear"
+            emit_op with code, head
             add 1 to i
             skip next
 

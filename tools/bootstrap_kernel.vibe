@@ -159,6 +159,7 @@ define native_rebuild_driver:
     set key "pop" of op_map to 34
     set key "writefilev" of op_map to 35
     set key "clear" of op_map to 36
+    set key "reverse" of op_map to 37
 
     set str_pool to empty list
     set str_seen to empty map
