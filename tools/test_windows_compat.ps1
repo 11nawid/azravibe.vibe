@@ -24,6 +24,8 @@ Fixture 'embedded_pagination.vibe' @('use "std/pagination"','set values to 10, 2
 Fixture 'list_contains.vibe' @('set values to 1, "tea", false','say values contains 1','say values contains true','say values contains "tea"','say values contains "1"','say values contains 4 equals false','say "tea" contains ""')
 Fixture 'invalid_contains.vibe' 'say 4 contains "x"'
 Fixture 'embedded_set.vibe' @('use "std/set"','set left to 1, 1, 2, 3','set right to 2, 4','set all_values to union with left, right','set common to intersection with left, right','set changes to symmetric_difference with left, right','say join all_values with ","','say join common with ","','say join changes with ","')
+Fixture 'clear_collections.vibe' @('set items to 1, 2','set alias_items to items','clear alias_items','add 3 to items','say length of alias_items, item 1 of alias_items','set fields to empty map','set key "old" of fields to 4','set alias_fields to fields','clear alias_fields','set key "new" of fields to 5','say length of alias_fields, key "new" of alias_fields')
+Fixture 'invalid_clear.vibe' @('set bad to 4','clear bad')
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -72,7 +74,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)
@@ -93,6 +95,11 @@ try {
     $badContainsRef = Run-Case $Reference @('run','invalid_contains.vibe')
     $badContainsNative = Run-Case $Native @('run','invalid_contains.vibe')
     Result 'invalid contains exits normally with an error' ($badContainsRef.Exit -gt 0 -and $badContainsNative.Exit -gt 0 -and $badContainsNative.Text -like '*contains requires*') "Rust=$($badContainsRef.Exit); native=$($badContainsNative.Exit) ($($badContainsNative.Text))"
+    $badClearRef = Run-Case $Reference @('run','invalid_clear.vibe')
+    $badClearNative = Run-Case $Native @('run','invalid_clear.vibe')
+    Result 'clear rejects a non-collection without crashing' ($badClearRef.Exit -gt 0 -and $badClearNative.Exit -gt 0 -and $badClearNative.Text -like '*clear requires*') "Rust=$($badClearRef.Exit); native=$($badClearNative.Exit) ($($badClearNative.Text))"
+    $badClearBuild = Run-Case $Native @('build','clear_collections.vibe','--out','clear-output.exe')
+    Result 'standalone build rejects clear rather than dropping it' ($badClearBuild.Exit -gt 0 -and $badClearBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'clear-output.exe')) "$($badClearBuild.Exit) ($($badClearBuild.Text))"
     foreach ($file in @('missing.vibe','invalid.vibe')) {
         foreach ($verb in @('check','run')) {
             $a = Run-Case $Reference @($verb,$file)

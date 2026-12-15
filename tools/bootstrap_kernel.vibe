@@ -30,12 +30,31 @@ define source_without_uses with path:
     add "" to parts
     give back join parts with "\n"
 
+define quote_native_std_source with source:
+    set fragments to empty list
+    add "\"" to fragments
+    for each c in split source by "":
+        if c equals "\\" or c equals "\"" or c equals "\{" or c equals "\}":
+            add "\\" + c to fragments
+            skip next
+        if c equals "\n":
+            add "\\n" to fragments
+            skip next
+        if c equals "\r":
+            add "\\r" to fragments
+            skip next
+        if c equals "\t":
+            add "\\t" to fragments
+            skip next
+        add c to fragments
+    add "\"" to fragments
+    give back join fragments with ""
 define embed_native_std with text, name, marker:
     set module_path to "std/" + name + ".vibe"
     if file exists module_path:
         set module_source to read file module_path
         set module_source to replace "\r\n" with "\n" in module_source
-        set module_literal to to json module_source
+        set module_literal to quote_native_std_source with module_source
         set assignment to "set bundled_" + name + " to "
         set slot to assignment + "\"" + marker + "\""
         set filled to assignment + module_literal
@@ -139,6 +158,7 @@ define native_rebuild_driver:
     set key "setitem" of op_map to 33
     set key "pop" of op_map to 34
     set key "writefilev" of op_map to 35
+    set key "clear" of op_map to 36
 
     set str_pool to empty list
     set str_seen to empty map
@@ -179,7 +199,7 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/project_init.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_packages.vibe"
     set cli_source to cli_source + source_without_uses with "tools/repl.vibe"
-    note: Embed only audited modules. These sources are ASCII and have no imports.
+    note: Embed only audited modules. These modules have no imports and their executable source is ASCII.
     set cli_source to embed_native_std with cli_source, "pagination", "__AZRA_EMBED_PAGINATION__"
     set cli_source to embed_native_std with cli_source, "set", "__AZRA_EMBED_SET__"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"

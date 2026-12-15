@@ -687,6 +687,15 @@ define vm_execute:
             set ignored_result to host_poke with p + n * 8, v
         if op equals 34:
             set ignored_result to vm_pop
+        if op equals 36:
+            set collection to vm_pop
+            set collection_type to vm_tag with collection
+            if collection_type not_equals 3:
+                if collection_type not_equals 4:
+                    set ignored_result to host_say with "clear requires a list or map"
+                    set ignored_result to host_exit with 1
+            set payload to vm_payload with collection
+            set ignored_result to host_poke with payload, 0
         add 1 to vm_pc
 
 define vm_boot:

@@ -333,6 +333,11 @@ define execute_at with code, st, start:
             set key name of envmap to cur
             add 1 to pc
             skip next
+        if op equals "clear":
+            set collection to pop_from with st
+            clear collection
+            add 1 to pc
+            skip next
         if op equals "removeitem":
             set idx to pop_from with st
             set lst to pop_from with st

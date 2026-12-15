@@ -69,6 +69,15 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "clear":
+            if length of words less_than 2:
+                error "expected a collection after clear"
+            set target_expr to parse_expr with words, 2
+            emit_node with code, key "node" of target_expr
+            emit_op with code, "clear"
+            add 1 to i
+            skip next
+
         if head equals "remove":
             set item_at to find_word with words, "item"
             set from_at to find_word with words, "from"

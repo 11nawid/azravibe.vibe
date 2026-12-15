@@ -39,6 +39,17 @@ try {
     Write-Output "Stage: $stage"
     Write-Output 'Rebuilding with the native seed...'
     Build-Generation '.\seed.exe' 'gen2.exe'
+    $stdlibProbeDir = Join-Path $stage 'isolated-stdlib-probe'
+    New-Item -ItemType Directory -Path $stdlibProbeDir | Out-Null
+    [IO.File]::WriteAllLines((Join-Path $stdlibProbeDir 'probe.vibe'), @('use "std/pagination"','use "std/set"','set left to 1, 2','set right to 2, 3','set all_values to union with left, right','set first_page to page_of with all_values, 2, 1','say join first_page with ","'))
+    Push-Location $stdlibProbeDir
+    try {
+        $result = & (Join-Path $stage 'gen2.exe') run 'probe.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne '1,2') {
+            throw "Rust-free gen2 could not import its bundled standard library: $result"
+        }
+    } finally { Pop-Location }
+    Write-Output 'Rust-free compiler bundled-library probe passed.'
     Write-Output 'Rebuilding with gen2...'
     Build-Generation '.\gen2.exe' 'gen3.exe'
     if ((Get-FileHash .\gen2.exe).Hash -ne (Get-FileHash .\gen3.exe).Hash) {
