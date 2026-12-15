@@ -82,12 +82,48 @@ define vm_list_count with p:
 define vm_list_item with p, i:
     give back host_peek with p + i * 8
 
+define vm_utf8_length with h:
+    set i to 0
+    set points to 0
+    set lead to host_byte with h
+    while lead greater_than 0:
+        if lead less_than 128:
+            add 1 to points
+        if lead greater_than= 192:
+            add 1 to points
+        add 1 to i
+        set lead to host_byte with h + i
+    give back points
+
+define vm_utf8_char_width with h, remaining:
+    set lead to host_byte with h
+    if lead less_than 194:
+        give back 1
+    if lead greater_than 244:
+        give back 1
+    set expected to 2
+    if lead greater_than= 224:
+        set expected to 3
+    if lead greater_than= 240:
+        set expected to 4
+    if expected greater_than remaining:
+        give back 1
+    set i to 1
+    while i less_than expected:
+        set next_byte to host_byte with h + i
+        if next_byte less_than 128:
+            give back 1
+        if next_byte greater_than= 192:
+            give back 1
+        add 1 to i
+    give back expected
+
 define vm_length with args, n:
     set v to host_peek with args
     set t to vm_tag with v
     if t equals 1:
         set h to vm_payload with v
-        set n to host_str_len with h
+        set n to vm_utf8_length with h
         give back vm_num with n
     if t equals 3:
         set p to vm_payload with v
@@ -105,12 +141,24 @@ define vm_item with args, n:
     set i to vm_payload with idx
     if i less_than 1:
         give back vm_null with
+    set t to vm_tag with lst
+    if t not_equals 3:
+        give back vm_null with
     set p to vm_payload with lst
+    set size to vm_list_count with p
+    if i greater_than size:
+        give back vm_null with
     give back vm_list_item with p, i
 
 define vm_key with args, n:
     set kp to host_peek with args
     set mp to host_peek with args + 8
+    set target_tag to vm_tag with mp
+    if target_tag not_equals 4:
+        give back vm_null with
+    set key_tag to vm_tag with kp
+    if key_tag not_equals 1:
+        give back vm_null with
     set m to vm_payload with mp
     set cnt to vm_list_count with m
     set kh to vm_payload with kp
@@ -255,10 +303,18 @@ define vm_split with args, n:
     set cnt to 0
     if seplen less_than 1:
         set lp to vm_list_room with out, len
-        while cnt less_than len:
-            set ch to host_byte with h + cnt
-            set cv to vm_str with vm_char_str with ch
+        set byte_pos to 0
+        while byte_pos less_than len:
+            set ch to host_byte with h + byte_pos
+            set width to 1
+            if ch less_than 128:
+                set char_text to vm_char_str with ch
+            otherwise:
+                set width to vm_utf8_char_width with h + byte_pos, len - byte_pos
+                set char_text to host_str_slice with h, byte_pos + 1, width
+            set cv to vm_str with char_text
             set ignored_result to host_poke with lp + 8 + cnt * 8, cv
+            add width to byte_pos
             add 1 to cnt
         set ignored_result to host_poke with lp, cnt
         give back out

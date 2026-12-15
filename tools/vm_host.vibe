@@ -217,65 +217,38 @@ define host_file_exists with pathh:
     set ignored_result to CloseHandle with handle
     give back 1
 
-define host_skip_spaces with p:
-    set c to host_byte with p
-    while c equals 32:
-        add 1 to p
-        set c to host_byte with p
-    give back p
-
-define host_skip_token with p:
-    set c to host_byte with p
-    while c greater_than 32:
-        add 1 to p
-        set c to host_byte with p
-    give back p
-
-define host_arg with i:
-    set p to GetCommandLineA with
-    set c to host_byte with p
-    if c equals 34:
-        add 1 to p
-        set c to host_byte with p
-        while c not_equals 34:
-            add 1 to p
-            set c to host_byte with p
-        add 1 to p
-    otherwise:
-        set p to host_skip_token with p
-    set n to 0
-    while n less_than i:
-        set p to host_skip_spaces with p
-        set c to host_byte with p
-        if c equals 0:
-            give back 0
-        set p to host_skip_token with p
-        add 1 to n
-    set p to host_skip_spaces with p
-    set start to p
-    set p to host_skip_token with p
-    set len to p - start
-    if len less_than 1:
-        give back 0
-    set out to host_new with len + 1
-    set ignored_result to host_copy with out, start, len
-    set ignored_result to host_poke_byte with out + len, 0
-    give back out
-
 define vm_cli_args:
+    note: Use Windows argv rules for quoted paths, escaped quotes, and empty arguments.
+    set argc_box to host_new with 16
+    set ignored_result to host_poke with argc_box, 0
+    set line to GetCommandLineW with
+    set windows_argv to CommandLineToArgvW with line, argc_box
+    if windows_argv equals 0:
+        set ignored_result to host_say with "could not read Windows command-line arguments"
+        set ignored_result to host_exit with 1
+    set arg_count to host_peek with argc_box
     set args to vm_empty_list with
-    set n to 0
-    set i to 0
-    while true:
-        set a to host_arg with i
-        if a equals 0:
-            stop loop
-        set v to vm_str with a
-        set lp to vm_list_room with args, n + 1
-        set ignored_result to host_poke with lp + 8 + n * 8, v
-        set ignored_result to host_poke with lp, n + 1
-        add 1 to n
+    set list_data to vm_list_room with args, arg_count
+    set i to 1
+    while i less_than arg_count:
+        set wide_arg to host_peek with windows_argv + i * 8
+        note: The current Windows file host uses the system ANSI code page.
+        set bytes_needed to WideCharToMultiByte with 0, 0, wide_arg, -1, 0, 0, 0, 0
+        if bytes_needed less_than 1:
+            set ignored_result to LocalFree with windows_argv
+            set ignored_result to host_say with "could not convert a Windows command-line argument"
+            set ignored_result to host_exit with 1
+        set arg_text to host_new with bytes_needed
+        set bytes_written to WideCharToMultiByte with 0, 0, wide_arg, -1, arg_text, bytes_needed, 0, 0
+        if bytes_written not_equals bytes_needed:
+            set ignored_result to LocalFree with windows_argv
+            set ignored_result to host_say with "could not convert a Windows command-line argument"
+            set ignored_result to host_exit with 1
+        set arg_value to vm_str with arg_text
+        set ignored_result to host_poke with list_data + i * 8, arg_value
         add 1 to i
+    set ignored_result to host_poke with list_data, i - 1
+    set ignored_result to LocalFree with windows_argv
     give back args
 
 define host_exit with code:

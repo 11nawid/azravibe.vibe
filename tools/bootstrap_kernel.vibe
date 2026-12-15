@@ -30,22 +30,22 @@ define source_without_uses with path:
     add "" to parts
     give back join parts with "\n"
 
-define make_vm_prefix with code_rva, str_rva, param_rva, id_rva, clen:
+define make_vm_prefix with code_rva, str_rva, param_rva, id_rva, clen, arena_shift:
     set p to "set CODE_RVA to " + code_rva + "\n"
     set p to p + "set CODE_LEN to " + clen + "\n"
-    set stack_rva to id_rva + BK_STACK_BASE
+    set stack_rva to id_rva + BK_STACK_BASE + arena_shift
     set p to p + "set STACK_RVA to " + stack_rva + "\n"
-    set env_rva to id_rva + BK_ENV_BASE
+    set env_rva to id_rva + BK_ENV_BASE + arena_shift
     set p to p + "set ENV_RVA to " + env_rva + "\n"
-    set func_rva to id_rva + BK_FUNC_BASE
+    set func_rva to id_rva + BK_FUNC_BASE + arena_shift
     set p to p + "set FUNC_RVA to " + func_rva + "\n"
-    set frame_rva to id_rva + BK_FRAME_BASE
+    set frame_rva to id_rva + BK_FRAME_BASE + arena_shift
     set p to p + "set FRAME_RVA to " + frame_rva + "\n"
-    set arg_rva to id_rva + BK_ARG_BASE
+    set arg_rva to id_rva + BK_ARG_BASE + arena_shift
     set p to p + "set ARG_RVA to " + arg_rva + "\n"
-    set heap_rva to id_rva + BK_HEAP_START
+    set heap_rva to id_rva + BK_HEAP_START + arena_shift
     set p to p + "set HEAP_RVA to " + heap_rva + "\n"
-    set scratch_rva to id_rva + BK_SCRATCH
+    set scratch_rva to id_rva + BK_SCRATCH + arena_shift
     set p to p + "set SCRATCH_RVA to " + scratch_rva + "\n"
     set p to p + "set STR_POOL_RVA to " + str_rva + "\n"
     set p to p + "set PARAM_POOL_RVA to " + param_rva + "\n"
@@ -162,6 +162,7 @@ define native_rebuild_driver:
             skip next
         set cli_source to cli_source + source_without_uses with f
     set cli_source to cli_source + source_without_uses with "tools/bootstrap_kernel.vibe"
+    set cli_source to cli_source + source_without_uses with "tools/fmt.vibe"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
     set cli_code to compile_source with cli_source
@@ -262,7 +263,7 @@ define native_rebuild_driver:
     set vm_source to vm_source + fix_src
 
     say "Compiling Azravibe VM sources"
-    set prefix to make_vm_prefix with 0, 0, 0, 0, code_len
+    set prefix to make_vm_prefix with 0, 0, 0, 0, code_len, 0
     set vm_full to prefix + vm_source
     set vm_code to compile_source with vm_full
     say "VM bytecode:", length of vm_code, "instructions"
@@ -273,13 +274,19 @@ define native_rebuild_driver:
     set specs to empty list
     set sp to empty map
     set key "name" of sp to "kernel32.dll"
-    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineA", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc"
+    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineW", "WideCharToMultiByte", "LocalFree", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc"
     set key "funcs" of sp to kf
     add sp to specs
     set sp to empty map
     set key "name" of sp to "msvcrt.dll"
     set mf to "memcpy", "memset", "strlen", "strcmp", "strstr", "atoi", "sprintf"
     set key "funcs" of sp to mf
+    add sp to specs
+    set sp to empty map
+    set key "name" of sp to "shell32.dll"
+    set sf to empty list
+    add "CommandLineToArgvW" to sf
+    set key "funcs" of sp to sf
     add sp to specs
 
     note: first pass sizes .text so .idata can start on the next page
@@ -328,7 +335,13 @@ define native_rebuild_driver:
     set code_rva to stub_base + 40
     set str_pool_rva to code_rva + length of encoded
     set param_pool_rva to str_pool_rva + length of str_pool
-    set prefix to make_vm_prefix with code_rva, str_pool_rva, param_pool_rva, idata_rva, code_len
+    note: Keep writable VM arenas past the complete bytecode and both symbol pools.
+    set payload_end to param_pool_rva - idata_rva + length of param_pool
+    set arena_shift to 0
+    if payload_end greater_than BK_STACK_BASE:
+        set extra_pages to payload_end - BK_STACK_BASE + 65535
+        set arena_shift to extra_pages / 65536 * 65536
+    set prefix to make_vm_prefix with code_rva, str_pool_rva, param_pool_rva, idata_rva, code_len, arena_shift
     set vm_code to compile_source with prefix + vm_source
     set folded0 to vm_code
     set strmap to empty map
@@ -425,7 +438,8 @@ define native_rebuild_driver:
     set idata_pad to idata_pad / 512 * 512
     pad_to with idata, idata_pad
     set idata_raw to length of idata
-    set idata_vsize to idata_raw + 8188 + 1073741824
+    note: Reserve the whole fallback heap even when the arenas move upward.
+    set idata_vsize to BK_HEAP_START + arena_shift + 1073741824
     set img_size to idata_rva + idata_vsize
     set img_tmp to img_size + 4095
     set img_size to img_tmp / 4096 * 4096

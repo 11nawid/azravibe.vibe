@@ -1,0 +1,122 @@
+param(
+    [string]$Reference = 'target/release/azra.exe',
+    [string]$Native = 'target/azra_next_windows.exe'
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$repo = Split-Path -Parent $PSScriptRoot
+function Get-Compiler($path) {
+    if (-not [IO.Path]::IsPathRooted($path)) { $path = Join-Path $repo $path }
+    (Resolve-Path -LiteralPath $path).Path
+}
+$Reference = Get-Compiler $Reference
+$Native = Get-Compiler $Native
+$stage = Join-Path $repo ('target/windows-compat-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+function Fixture($name, $lines) {
+    [IO.File]::WriteAllText((Join-Path $stage $name), (($lines -join "\n") + "\n").Replace('\n', [string][char]10))
+}
+Fixture 'hello.vibe' 'say "hello"'
+Fixture 'control.vibe' @('set total to 0','repeat 4 times:', '    add 3 to total','say total')
+Fixture 'signed.vibe' 'say -7 modulo 3'
+Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
+Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
+Fixture 'io.vibe' @('set output to "result.txt"','write "payload" to file output','set data to read file output','say data')
+Fixture 'invalid.vibe' 'set x to'
+Fixture 'assignment.vibe' @('set xs to 1, 2','set item 2 of xs to 7','set m to empty map','set key "x" of m to 9','say item 2 of xs, key "x" of m')
+Fixture 'functions.vibe' @('define combine with left, right:', '    set local_sum to left + right', '    give back local_sum', 'set answer to combine with 15, 27', 'say answer')
+Fixture 'remove.vibe' @('set items to "first", "middle", "last"', 'remove item 2 from items', 'say length of items, item 2 of items')
+Fixture 'json_scalar.vibe' 'say parse json "3"'
+Fixture 'json_list.vibe' @('set values to parse json "[3,4]"', 'say item 1 of values, item 2 of values')
+Fixture 'json_map.vibe' @('set entry to parse json read file "map.json"', 'say key "label" of entry')
+[IO.File]::WriteAllText((Join-Path $stage 'map.json'), '{"label":"tea"}')
+Fixture 'json_nested.vibe' @('set tree to parse json read file "nested.json"', 'set values to key "values" of tree', 'set entry to item 2 of values', 'say item 1 of values, key "label" of entry')
+Fixture 'unicode_length.vibe' @("set word to `"caf$([char]0xE9)`"", 'say length of word')
+Fixture 'unicode_output.vibe' "say `"caf$([char]0xE9)`""
+[IO.File]::WriteAllText((Join-Path $stage 'nested.json'), '{"values":[3,{"label":"tea"}]}')
+function Run-Case([string]$exe, [string[]]$argv) {
+    $info = [Diagnostics.ProcessStartInfo]::new($exe)
+    $info.WorkingDirectory = $stage
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $info.StandardErrorEncoding = [Text.Encoding]::UTF8
+    foreach ($arg in $argv) { $info.ArgumentList.Add($arg) }
+    $proc = [Diagnostics.Process]::Start($info)
+    try {
+        $stdout = $proc.StandardOutput.ReadToEndAsync()
+        $stderr = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit(15000)) {
+            $proc.Kill($true)
+            $proc.WaitForExit()
+            return [pscustomobject]@{ Exit = -1; Text = 'timed out after 15 seconds'; TimedOut = $true }
+        }
+        $text = ($stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()).TrimEnd([char]13,[char]10)
+        [pscustomobject]@{ Exit = $proc.ExitCode; Text = $text; TimedOut = $false }
+    } finally { $proc.Dispose() }
+}
+$script:passed = 0
+$script:failed = 0
+function Result($label, $pass, $detail) {
+    if ($pass) { $script:passed++; Write-Output "PASS $label"; return }
+    $script:failed++
+    Write-Output "FAIL $label : $detail"
+}
+Push-Location $stage
+try {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+        $file = $case[0] + '.vibe'
+        $a = Run-Case $Reference @('check',$file)
+        $b = Run-Case $Native @('check',$file)
+        Result "check $file" ($a.Exit -eq 0 -and $b.Exit -eq 0) "Rust=$($a.Exit) ($($a.Text)); native=$($b.Exit) ($($b.Text))"
+        $a = Run-Case $Reference @('run',$file)
+        if ($file -eq 'io.vibe' -and (Test-Path -LiteralPath 'result.txt' -PathType Leaf)) {
+            Move-Item -LiteralPath 'result.txt' -Destination 'rust-result.txt'
+        }
+        $b = Run-Case $Native @('run',$file)
+        if ($file -eq 'io.vibe') {
+            foreach ($artifact in @('rust-result.txt','result.txt')) {
+                $ok = (Test-Path -LiteralPath $artifact -PathType Leaf) -and ([IO.File]::ReadAllText((Join-Path $stage $artifact)) -ceq 'payload')
+                Result "file write $artifact" $ok 'expected a fresh file containing payload'
+            }
+        }
+        Result "run $file" ($a.Exit -eq 0 -and $b.Exit -eq 0 -and $a.Text -ceq $case[1] -and $b.Text -ceq $case[1]) "expected $($case[1]); Rust=$($a.Exit) ($($a.Text)); native=$($b.Exit) ($($b.Text))"
+    }
+    foreach ($file in @('missing.vibe','invalid.vibe')) {
+        foreach ($verb in @('check','run')) {
+            $a = Run-Case $Reference @($verb,$file)
+            $b = Run-Case $Native @($verb,$file)
+            Result "$verb rejects $file" ($a.Exit -gt 0 -and $b.Exit -gt 0) "Rust=$($a.Exit) ($($a.Text)); native=$($b.Exit) ($($b.Text))"
+        }
+        $refOut = "rejected-rust-$file.exe"
+        $nativeOut = "rejected-native-$file.exe"
+        $a = Run-Case $Reference @('build',$file,'--out',$refOut)
+        $b = Run-Case $Native @('build',$file,'--out',$nativeOut)
+        $nativeClean = -not (Test-Path -LiteralPath $nativeOut)
+        if ($file -eq 'invalid.vibe') {
+            # The legacy build may accept this syntax even though its check and run reject it.
+            # Keep the stricter native result as the release gate and report the reference behavior.
+            $refArtifact = Test-Path -LiteralPath $refOut -PathType Leaf
+            Write-Output "INFO legacy build of invalid.vibe: exit=$($a.Exit); executable=$refArtifact"
+            Result "native build rejects $file without an executable" ($b.Exit -gt 0 -and $nativeClean) "native=$($b.Exit) ($($b.Text)); no artifact=$nativeClean"
+        } else {
+            $clean = -not (Test-Path -LiteralPath $refOut) -and $nativeClean
+            Result "both builds reject $file without an executable" ($a.Exit -gt 0 -and $b.Exit -gt 0 -and $clean) "Rust=$($a.Exit) ($($a.Text)); native=$($b.Exit) ($($b.Text)); no artifacts=$clean"
+        }
+
+    }
+    foreach ($i in @(@('rust',$Reference),@('native',$Native))) {
+        $output = $i[0] + '-hello.exe'
+        $built = Run-Case $i[1] @('build','hello.vibe','--out',$output)
+        $ok = $built.Exit -eq 0 -and (Test-Path -LiteralPath $output -PathType Leaf)
+        Result "$($i[0]) build honors --out" $ok "$($built.Exit) ($($built.Text))"
+        if ($ok) {
+            $ran = Run-Case (Join-Path $stage $output) @()
+            Result "$($i[0]) standalone output" ($ran.Exit -eq 0 -and $ran.Text -ceq 'hello') "$($ran.Exit) ($($ran.Text))"
+        }
+    }
+} finally { Pop-Location }
+Write-Output "Compatibility: $script:passed passed; $script:failed failed; fixtures and outputs: $stage"
+if ($script:failed) { exit 1 }

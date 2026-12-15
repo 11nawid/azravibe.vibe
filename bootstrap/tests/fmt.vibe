@@ -1,5 +1,5 @@
 note: Verifies the Azra-written formatter normalizes indentation.
-use "../tools/fmt.vibe"
+use "../../tools/fmt.vibe"
 
 set src to "set x to 1\nif x equals 1:\n\tsay \"yes\"\notherwise:\n    say \"no\"   \n"
 set out to format_source with src

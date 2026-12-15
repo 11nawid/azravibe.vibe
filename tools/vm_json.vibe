@@ -1,123 +1,484 @@
-note: vm_json.vibe - JSON codec for the Azra-written native VM.
-note: Uses only the numeric codegen subset.
+note: JSON codec for the native VM. Container traversal uses explicit frames
+note: because native function locals are not reentrant.
 
-define vm_json_escape with h:
+define vm_json_append with buf, src:
+    set data to host_peek with buf
+    set capacity to host_peek with buf + 8
+    set used to host_peek with buf + 16
+    set size to host_str_len with src
+    set need to used + size + 1
+    if need greater_than capacity:
+        set old_capacity to capacity
+        while capacity less_than need:
+            set capacity to capacity * 2
+        set grown to host_new with capacity
+        set ignored_result to host_copy with grown, data, used
+        set ignored_result to host_free with data, old_capacity
+        set data to grown
+        set ignored_result to host_poke with buf, data
+        set ignored_result to host_poke with buf + 8, capacity
+    set ignored_result to host_copy with data + used, src, size
+    add size to used
+    set ignored_result to host_poke_byte with data + used, 0
+    set ignored_result to host_poke with buf + 16, used
+
+define vm_json_quote with buf, h:
+    set ignored_result to vm_json_append with buf, "\""
     set len to host_str_len with h
-    set out to host_lit with ""
+    set one to host_new with 16
+    set ignored_result to host_poke_byte with one + 1, 0
+    set digits to host_lit with "0123456789abcdef"
+    set escape to host_new with 16
+    set ignored_result to host_copy with escape, "\\u0000", 6
+    set ignored_result to host_poke_byte with escape + 6, 0
     set i to 0
     while i less_than len:
-        set c to host_str_char with h, i + 1
+        set c to host_byte with h + i
         if c equals 34:
-            set out to host_str_concat with out, "\\\""
+            set ignored_result to vm_json_append with buf, "\\\""
         otherwise:
             if c equals 92:
-                set out to host_str_concat with out, "\\\\"
+                set ignored_result to vm_json_append with buf, "\\\\"
             otherwise:
-                if c equals 10:
-                    set out to host_str_concat with out, "\\n"
+                if c less_than 32:
+                    set hi to c / 16
+                    set lo to c modulo 16
+                    set hbyte to host_byte with digits + hi
+                    set lbyte to host_byte with digits + lo
+                    set ignored_result to host_poke_byte with escape + 4, hbyte
+                    set ignored_result to host_poke_byte with escape + 5, lbyte
+                    set ignored_result to vm_json_append with buf, escape
                 otherwise:
-                    set one to vm_char_str with c
-                    set out to host_str_concat with out, one
+                    set ignored_result to host_poke_byte with one, c
+                    set ignored_result to vm_json_append with buf, one
         add 1 to i
-    give back out
+    set ignored_result to host_free with one, 16
+    set ignored_result to host_free with escape, 16
+    set ignored_result to vm_json_append with buf, "\""
 
 define vm_to_json with v:
-    set t to vm_tag with v
-    set p to vm_payload with v
-    if t equals 0:
-        give back host_num_to_str with p
-    if t equals 2:
-        if p equals 1:
-            give back host_lit with "true"
-        give back host_lit with "false"
-    if t equals 5:
-        give back host_lit with "null"
-    if t equals 1:
-        set e to vm_json_escape with p
-        set q to host_lit with "\""
-        set a to host_str_concat with q, e
-        set b to host_str_concat with a, q
-        give back b
-    if t equals 3:
-        set cnt to vm_list_count with p
-        set out to host_lit with "["
-        set i to 0
-        while i less_than cnt:
+    set buf to host_new with 24
+    set data to host_new with 64
+    set ignored_result to host_poke with buf, data
+    set ignored_result to host_poke with buf + 8, 64
+    set ignored_result to host_poke with buf + 16, 0
+    set frame to 0
+    while 1 equals 1:
+        if v not_equals 0:
+            set t to vm_tag with v
+            set p to vm_payload with v
+            if t equals 0:
+                set min_int to 0 - 922337203685477580
+                set min_int to min_int * 10 - 8
+                if p equals min_int:
+                    set ignored_result to vm_json_append with buf, "-9223372036854775808"
+                otherwise:
+                    set s to host_num_to_str with p
+                    set ignored_result to vm_json_append with buf, s
+                    set ignored_result to host_free with s, 32
+            if t equals 2:
+                if p equals 1:
+                    set ignored_result to vm_json_append with buf, "true"
+                otherwise:
+                    set ignored_result to vm_json_append with buf, "false"
+            if t equals 1:
+                set ignored_result to vm_json_quote with buf, p
+            set is_container to 0
+            if t equals 3:
+                set is_container to 1
+            if t equals 4:
+                set is_container to 1
+            if is_container equals 1:
+                note: prevent a cyclical VM value from exhausting the heap
+                set ancestor to frame
+                while ancestor not_equals 0:
+                    set entry to host_peek with ancestor + 8
+                    if entry equals p:
+                        stop loop
+                    set ancestor to host_peek with ancestor
+                if ancestor equals 0:
+                    if t equals 3:
+                        set ignored_result to vm_json_append with buf, "["
+                    otherwise:
+                        set ignored_result to vm_json_append with buf, "{"
+                    set node to host_new with 32
+                    set ignored_result to host_poke with node, frame
+                    set ignored_result to host_poke with node + 8, p
+                    set ignored_result to host_poke with node + 16, t
+                    set ignored_result to host_poke with node + 24, 0
+                    set frame to node
+                otherwise:
+                    set ignored_result to vm_json_append with buf, "null"
+            if t greater_than= 5:
+                set ignored_result to vm_json_append with buf, "null"
+            set v to 0
+        if frame equals 0:
+            stop loop
+        set p to host_peek with frame + 8
+        set t to host_peek with frame + 16
+        set i to host_peek with frame + 24
+        set count to host_peek with p
+        if i equals count:
+            if t equals 3:
+                set ignored_result to vm_json_append with buf, "]"
+            otherwise:
+                set ignored_result to vm_json_append with buf, "}"
+            set prev to host_peek with frame
+            set ignored_result to host_free with frame, 32
+            set frame to prev
+        otherwise:
             if i greater_than 0:
-                set out to host_str_concat with out, ","
-            set it to host_peek with p + 8 + i * 8
-            set js to vm_to_json with it
-            set out to host_str_concat with out, js
-            add 1 to i
-        set close to host_lit with "]"
-        set out to host_str_concat with out, close
-        give back out
-    if t equals 4:
-        set cnt to vm_list_count with p
-        set out to host_lit with "{"
-        set i to 0
-        while i less_than cnt:
-            if i greater_than 0:
-                set out to host_str_concat with out, ","
-            set at to p + 16 + i * 16
-            set kh to host_peek with at
-            set q to host_lit with "\""
-            set a to host_str_concat with q, kh
-            set b to host_str_concat with a, q
-            set colon to host_lit with ":"
-            set a to host_str_concat with b, colon
-            set val to host_peek with at + 8
-            set js to vm_to_json with val
-            set a to host_str_concat with a, js
-            set out to host_str_concat with out, a
-            add 1 to i
-        set close to host_lit with "}"
-        set out to host_str_concat with out, close
-        give back out
-    give back host_lit with "null"
+                set ignored_result to vm_json_append with buf, ","
+            if t equals 3:
+                set v to host_peek with p + 8 + i * 8
+            otherwise:
+                set addr to p + 16 + i * 16
+                set keyh to host_peek with addr
+                set ignored_result to vm_json_quote with buf, keyh
+                set ignored_result to vm_json_append with buf, ":"
+                set v to host_peek with addr + 8
+            set ignored_result to host_poke with frame + 24, i + 1
+    set out to host_peek with buf
+    set ignored_result to host_free with buf, 24
+    give back out
 
-define vm_parse_json with h:
-    set len to host_str_len with h
-    if len less_than 1:
-        give back vm_null with
-    set c to host_str_char with h, 1
-    if c equals 34:
-        set out to host_lit with ""
-        set i to 1
-        while i less_than len:
-            set ch to host_str_char with h, i + 1
-            if ch equals 34:
-                stop loop
-            if ch equals 92:
-                if i + 1 less_than len:
-                    add 1 to i
-                    set ch to host_str_char with h, i + 1
-                    if ch equals 110:
-                        set ch to 10
-                    if ch equals 116:
-                        set ch to 9
-                    if ch equals 34:
-                        set ch to 34
-                    if ch equals 92:
-                        set ch to 92
-            set one to vm_char_str with ch
-            set out to host_str_concat with out, one
+define vm_json_hex with c:
+    if c greater_than= 48:
+        if c less_than= 57:
+            give back c - 48
+    if c greater_than= 65:
+        if c less_than= 70:
+            give back c - 55
+    if c greater_than= 97:
+        if c less_than= 102:
+            give back c - 87
+    give back -1
+
+define vm_json_read_string with h, cur:
+    set start to host_peek with cur
+    set start to start + 1
+    set end_at to start
+    set c to host_byte with h + end_at
+    while c not_equals 34:
+        if c equals 0:
+            give back 0
+        if c equals 92:
+            add 1 to end_at
+            set c to host_byte with h + end_at
+            if c equals 0:
+                give back 0
+        add 1 to end_at
+        set c to host_byte with h + end_at
+    set out to host_new with end_at - start + 1
+    set at to 0
+    set i to start
+    while i less_than end_at:
+        set c to host_byte with h + i
+        if c less_than 32:
+            give back 0
+        if c equals 92:
             add 1 to i
-        give back vm_str with out
+            set c to host_byte with h + i
+            if c equals 117:
+                if i + 4 greater_than= end_at:
+                    give back 0
+                set u to 0
+                set j to 0
+                while j less_than 4:
+                    add 1 to i
+                    set digit to host_byte with h + i
+                    set digit to vm_json_hex with digit
+                    if digit less_than 0:
+                        give back 0
+                    set u to u * 16 + digit
+                    add 1 to j
+                note: native VM stores NUL-terminated UTF-8 strings
+                if u equals 0:
+                    give back 0
+                if u greater_than= 55296:
+                    if u less_than 56320:
+                        if i + 6 greater_than= end_at:
+                            give back 0
+                        set slash to host_byte with h + i + 1
+                        set marker to host_byte with h + i + 2
+                        if slash not_equals 92:
+                            give back 0
+                        if marker not_equals 117:
+                            give back 0
+                        add 2 to i
+                        set low to 0
+                        set j to 0
+                        while j less_than 4:
+                            add 1 to i
+                            set digit to host_byte with h + i
+                            set digit to vm_json_hex with digit
+                            if digit less_than 0:
+                                give back 0
+                            set low to low * 16 + digit
+                            add 1 to j
+                        if low less_than 56320:
+                            give back 0
+                        if low greater_than 57343:
+                            give back 0
+                        set high_payload to u - 55296
+                        set u to 65536 + high_payload * 1024 + low - 56320
+                    otherwise:
+                        if u less_than= 57343:
+                            give back 0
+                if u less_than 128:
+                    set c to u
+                otherwise:
+                    if u less_than 2048:
+                        set byte1 to 192 + u / 64
+                        set ignored_result to host_poke_byte with out + at, byte1
+                        add 1 to at
+                    otherwise:
+                        if u greater_than= 65536:
+                            set byte1 to 240 + u / 262144
+                            set ignored_result to host_poke_byte with out + at, byte1
+                            add 1 to at
+                            set byte2 to 128 + u / 4096 modulo 64
+                        otherwise:
+                            set byte2 to 224 + u / 4096
+                        set ignored_result to host_poke_byte with out + at, byte2
+                        add 1 to at
+                        set byte3 to 128 + u / 64 modulo 64
+                        set ignored_result to host_poke_byte with out + at, byte3
+                        add 1 to at
+                    set c to 128 + u modulo 64
+            otherwise:
+                if c equals 98:
+                    set c to 8
+                otherwise:
+                    if c equals 102:
+                        set c to 12
+                    otherwise:
+                        if c equals 110:
+                            set c to 10
+                        otherwise:
+                            if c equals 114:
+                                set c to 13
+                            otherwise:
+                                if c equals 116:
+                                    set c to 9
+                                otherwise:
+                                    if c not_equals 34:
+                                        if c not_equals 47:
+                                            if c not_equals 92:
+                                                give back 0
+        set ignored_result to host_poke_byte with out + at, c
+        add 1 to at
+        add 1 to i
+    set ignored_result to host_poke_byte with out + at, 0
+    set ignored_result to host_poke with cur, end_at + 1
+    give back out
+
+define vm_json_literal with h, i, lit:
+    set n to host_str_len with lit
+    set j to 0
+    while j less_than n:
+        set a to host_byte with h + i + j
+        set b to host_byte with lit + j
+        if a not_equals b:
+            give back 0
+        add 1 to j
+    give back i + n
+
+define vm_json_number with h, cur:
+    set i to host_peek with cur
+    set c to host_byte with h + i
     set neg to 0
-    set i to 0
     if c equals 45:
         set neg to 1
-        set i to 1
-    set n to 0
-    while i less_than len:
-        set ch to host_str_char with h, i + 1
-        if ch less_than 48:
-            stop loop
-        if ch greater_than 57:
-            stop loop
-        set n to n * 10 + ch - 48
         add 1 to i
-    if neg equals 1:
+        set c to host_byte with h + i
+    if c less_than 48:
+        give back 0
+    if c greater_than 57:
+        give back 0
+    if c equals 48:
+        set ignored_result to host_poke with cur, i + 1
+        give back vm_num with 0
+    note: accumulate negative to allow the full signed 64-bit range
+    set n to 0
+    while c greater_than= 48:
+        if c greater_than 57:
+            stop loop
+        if n less_than -922337203685477580:
+            give back 0
+        set digit to c - 48
+        if n equals -922337203685477580:
+            if digit greater_than 7 + neg:
+                give back 0
+        set n to n * 10 - digit
+        add 1 to i
+        set c to host_byte with h + i
+    if neg equals 0:
         set n to 0 - n
+    set ignored_result to host_poke with cur, i
     give back vm_num with n
+
+define vm_json_accept with frame, v:
+    set cell to host_peek with frame + 8
+    set t to vm_tag with cell
+    set p to vm_payload with cell
+    set count to host_peek with p
+    if t equals 3:
+        set p to vm_list_room with cell, count + 1
+        set ignored_result to host_poke with p + 8 + count * 8, v
+    otherwise:
+        set keyh to host_peek with frame + 24
+        set i to 0
+        while i less_than count:
+            set at to p + 16 + i * 16
+            set old_key to host_peek with at
+            set same to host_str_eq with old_key, keyh
+            if same equals 0:
+                set ignored_result to host_poke with at + 8, v
+                give back 0
+            add 1 to i
+        set p to vm_map_room with cell, count + 1
+        set ignored_result to host_poke with p + 16 + count * 16, keyh
+        set ignored_result to host_poke with p + 24 + count * 16, v
+    set ignored_result to host_poke with p, count + 1
+    give back 0
+
+define vm_parse_json with h:
+    note: frame = [parent][container][state][pending key].
+    note: state 0 first, 1 key required, 2 colon, 3 value required, 4 comma/end.
+    set cur to host_new with 16
+    set ignored_result to host_poke with cur, 0
+    set root to 0
+    set frame to 0
+    while 1 equals 1:
+        set i to host_peek with cur
+        set c to host_byte with h + i
+        while 1 equals 1:
+            if c not_equals 32:
+                if c not_equals 9:
+                    if c not_equals 10:
+                        if c not_equals 13:
+                            stop loop
+            add 1 to i
+            set c to host_byte with h + i
+        set ignored_result to host_poke with cur, i
+        if frame equals 0:
+            if root not_equals 0:
+                if c equals 0:
+                    stop loop
+                set root to 0
+                stop loop
+        otherwise:
+            set cell to host_peek with frame + 8
+            set t to vm_tag with cell
+            set state to host_peek with frame + 16
+            set closing to 93
+            if t equals 4:
+                set closing to 125
+            if c equals closing:
+                set end_allowed to 0
+                if state equals 0:
+                    set end_allowed to 1
+                if state equals 4:
+                    set end_allowed to 1
+                if end_allowed equals 1:
+                    set prev to host_peek with frame
+                    set ignored_result to host_free with frame, 32
+                    set frame to prev
+                    set ignored_result to host_poke with cur, i + 1
+                    skip next
+            if state equals 4:
+                if c not_equals 44:
+                    set root to 0
+                    stop loop
+                set next_state to 3
+                if t equals 4:
+                    set next_state to 1
+                set ignored_result to host_poke with frame + 16, next_state
+                set ignored_result to host_poke with cur, i + 1
+                skip next
+            if state equals 2:
+                if c not_equals 58:
+                    set root to 0
+                    stop loop
+                set ignored_result to host_poke with frame + 16, 3
+                set ignored_result to host_poke with cur, i + 1
+                skip next
+            set expects_key to 0
+            if t equals 4:
+                if state less_than 2:
+                    set expects_key to 1
+            if expects_key equals 1:
+                if c not_equals 34:
+                    set root to 0
+                    stop loop
+                set keyh to vm_json_read_string with h, cur
+                if keyh equals 0:
+                    set root to 0
+                    stop loop
+                set ignored_result to host_poke with frame + 24, keyh
+                set ignored_result to host_poke with frame + 16, 2
+                skip next
+        set v to 0
+        set container to 0
+        set starts_container to 0
+        if c equals 91:
+            set starts_container to 1
+        if c equals 123:
+            set starts_container to 1
+        if starts_container equals 1:
+            set container to 1
+            if c equals 91:
+                set v to vm_empty_list with
+            otherwise:
+                set v to vm_empty_map with
+            set ignored_result to host_poke with cur, i + 1
+        if c equals 34:
+            set s to vm_json_read_string with h, cur
+            if s not_equals 0:
+                set v to vm_str with s
+        set is_number to 0
+        if c equals 45:
+            set is_number to 1
+        if c greater_than= 48:
+            if c less_than= 57:
+                set is_number to 1
+        if is_number equals 1:
+            set v to vm_json_number with h, cur
+        if c equals 116:
+            set next_at to vm_json_literal with h, i, "true"
+            if next_at not_equals 0:
+                set v to vm_bool with 1
+                set ignored_result to host_poke with cur, next_at
+        if c equals 102:
+            set next_at to vm_json_literal with h, i, "false"
+            if next_at not_equals 0:
+                set v to vm_bool with 0
+                set ignored_result to host_poke with cur, next_at
+        if c equals 110:
+            set next_at to vm_json_literal with h, i, "null"
+            if next_at not_equals 0:
+                set v to vm_null with
+                set ignored_result to host_poke with cur, next_at
+        if v equals 0:
+            set root to 0
+            stop loop
+        if frame equals 0:
+            set root to v
+        otherwise:
+            set ignored_result to vm_json_accept with frame, v
+            set ignored_result to host_poke with frame + 16, 4
+        if container equals 1:
+            set node to host_new with 32
+            set ignored_result to host_poke with node, frame
+            set ignored_result to host_poke with node + 8, v
+            set ignored_result to host_poke with node + 16, 0
+            set frame to node
+    while frame not_equals 0:
+        set prev to host_peek with frame
+        set ignored_result to host_free with frame, 32
+        set frame to prev
+    set ignored_result to host_free with cur, 16
+    if root equals 0:
+        give back vm_null with
+    give back root

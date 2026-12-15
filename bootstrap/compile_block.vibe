@@ -94,6 +94,13 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "set":
+            set assignment_to to find_to with words
+            if assignment_to less_than 3:
+                error "expected a target and to in assignment"
+            if assignment_to greater_than= length of words:
+                error "expected a value after to in assignment"
+
         if head equals "set" and second_word equals "item":
             set to_at to find_to with words
             set of_at to find_word with words, "of"

@@ -1,15 +1,23 @@
-note: tools/azra_cli.vibe - the Azra-written build, run, check and test tool.
-note: Every command is implemented with the Azra compiler, VM and PE emitter.
+note: tools/azra_cli.vibe - the self-hosted Azravibe command-line tool.
+note: Every command is implemented with the Azravibe compiler, VM and PE emitter.
 use "../bootstrap/loader.vibe"
 use "../bootstrap/codegen.vibe"
 use "../bootstrap/vm.vibe"
+use "fmt.vibe"
 
 define print_help:
-    say "USAGE: azra (build|run|check|test) file.vibe [--out PATH]"
-    say "  build  compile a .vibe program into a native PE32+ EXE"
-    say "  run    compile and execute a .vibe program"
-    say "  check  compile a .vibe program and report its size"
-    say "  test   run the bootstrap test fixtures and their assertions"
+    say "Azravibe native Windows preview"
+    say "USAGE: azra [--version | --help]"
+    say "  azra build FILE [--out PATH]  build a native Windows executable"
+    say "  azra run FILE                 compile and execute a .vibe program"
+    say "  azra check FILE               check a .vibe program"
+    say "  azra eval SOURCE              execute quoted Azravibe source"
+    say "  azra fmt [--check] FILE       format whitespace without changing block structure"
+    say "  azra test                     run the bootstrap fixtures"
+    say "  azra bootstrap                rebuild the compiler from the source tree"
+
+define print_version:
+    say "Azravibe 0.0.9 (native Windows x64 preview)"
 
 define cli_read_source with path:
     set exists to file exists path
@@ -34,6 +42,33 @@ define cli_run with path:
     set code to compile_program_at with source, dir_of with path
     execute with code
 
+define cli_format with argv:
+    set count to length of argv
+    if count less_than 2 or count greater_than 3:
+        error "usage: azra fmt [--check] FILE"
+    set check_only to false
+    set fmt_path to item 2 of argv
+    if fmt_path equals "--check":
+        if count not_equals 3:
+            error "usage: azra fmt --check FILE"
+        set check_only to true
+        set fmt_path to item 3 of argv
+    otherwise:
+        if count equals 3:
+            if item 3 of argv not_equals "--check":
+                error "usage: azra fmt [--check] FILE"
+            set check_only to true
+    set original to cli_read_source with fmt_path
+    set formatted to format_source with original
+    if formatted equals original:
+        say "formatted:", fmt_path
+        give back 0
+    if check_only equals true:
+        error "needs formatting: " + fmt_path
+    write formatted to file fmt_path
+    say "formatted:", fmt_path
+    give back 0
+
 define cli_test:
     set tests to "bootstrap/tests/native.vibe", "bootstrap/tests/bytecode_native.vibe", "bootstrap/tests/variables_native.vibe", "bootstrap/tests/jumps.vibe", "bootstrap/tests/concat_native.vibe", "bootstrap/tests/gui_native.vibe", "bootstrap/tests/gui_framework_native.vibe"
     set passed to 0
@@ -53,36 +88,55 @@ define main with argv:
         print_help with
         give back 0
     set command to item 1 of argv
+    if command equals "help" or command equals "--help" or command equals "-h":
+        print_help with
+        give back 0
+    if command equals "--version" or command equals "version":
+        print_version with
+        give back 0
     if command equals "bootstrap":
+        if count not_equals 1:
+            error "bootstrap does not take arguments"
         set rebuilt_native to native_rebuild_driver with
         write rebuilt_native to file "target/azra_native.bin"
         give back 0
-    set path to ""
-    if count greater_than 1:
-        set path to item 2 of argv
-    if command not_equals "test":
-        if command not_equals "help":
-            if count less_than 2:
-                print_help with
-                give back 0
-    set out to "app.exe"
-    set i to 3
-    while i less_than= count:
-        set a to item i of argv
-        if a equals "--out":
-            if i less_than count:
-                set out to item i + 1 of argv
-        add 1 to i
-    if command equals "check":
-        cli_check with path
-    if command equals "build":
-        cli_build with path, out
-    if command equals "run":
-        cli_run with path
     if command equals "test":
+        if count not_equals 1:
+            error "native test currently runs the bootstrap suite without arguments"
         cli_test with
-    if command equals "help":
-        print_help with
-    give back 0
+        give back 0
+    if command equals "fmt":
+        set ignored_result to cli_format with argv
+        give back 0
+    if command equals "eval":
+        if count not_equals 2:
+            error "usage: azra eval SOURCE (quote SOURCE as one argument)"
+        set eval_code to compile_program with item 2 of argv
+        set ignored_result to execute with eval_code
+        give back 0
+    if command equals "check" or command equals "run":
+        if count not_equals 2:
+            error "usage: azra " + command + " FILE"
+        set path to item 2 of argv
+        if command equals "check":
+            cli_check with path
+        otherwise:
+            cli_run with path
+        give back 0
+    if command equals "build":
+        if count not_equals 2 and count not_equals 4:
+            error "usage: azra build FILE [--out PATH]"
+        set path to item 2 of argv
+        set out to "app.exe"
+        if count equals 4:
+            set option to item 3 of argv
+            if option not_equals "--out":
+                error "unknown build option: " + option
+            set out to item 4 of argv
+            if out equals "":
+                error "build requires a nonempty output path"
+        cli_build with path, out
+        give back 0
+    error "unknown command: " + command + "; run azra --help"
 
 main with cli_args with
