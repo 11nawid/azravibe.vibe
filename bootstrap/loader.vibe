@@ -2,6 +2,7 @@ note: loader.vibe — resolves `use` module imports for the Azra-written compile
 use "compiler.vibe"
 use "local_packages.vibe"
 use "registry_packages.vibe"
+use "source_diagnostics.vibe"
 
 define path_is_absolute with path:
     if path starts with "/":
@@ -75,10 +76,14 @@ define module_file with base, rel:
         set stem to base + "/"
     give back normalize_path with stem + path
 
-define resolve_uses_rec with source, seen, base:
+define resolve_uses_rec with source, seen, base, original_path, diagnostics:
+    if diagnostics equals true:
+        set ignored_result to validate_source_file with source, original_path
     set lines to split source by "\n"
     set resolved_pieces to empty list
+    set line_number to 0
     for each ln in lines:
+        add 1 to line_number
         if ln starts with "use ":
             set parts to split ln by "\""
             if length of parts greater_than= 2:
@@ -96,6 +101,8 @@ define resolve_uses_rec with source, seen, base:
                 if full_ok equals false:
                     set package_file to lp_resolve_package with base, original_spec
                     if package_file equals "":
+                        if diagnostics equals true:
+                            source_fail with original_path, line_number, ln, "module not found: " + mod_path
                         error "module not found: " + mod_path
                     set full to package_file
                 set seen_hit to seen has key full
@@ -103,7 +110,7 @@ define resolve_uses_rec with source, seen, base:
                     set key full of seen to true
                     set mod_src to read file full
                     set child_base to dir_of with full
-                    set resolved_mod to resolve_uses_rec with mod_src, seen, child_base
+                    set resolved_mod to resolve_uses_rec with mod_src, seen, child_base, full, diagnostics
                     add resolved_mod to resolved_pieces
             skip next
         add ln to resolved_pieces
@@ -112,7 +119,18 @@ define resolve_uses_rec with source, seen, base:
 
 define resolve_uses with source, base:
     set seen to empty map
-    give back resolve_uses_rec with source, seen, base
+    give back resolve_uses_rec with source, seen, base, "", false
+
+define resolve_file_uses with source, path:
+    set seen to empty map
+    set canonical to normalize_path with path
+    set key canonical of seen to true
+    set base to dir_of with path
+    give back resolve_uses_rec with source, seen, base, path, true
+
+define compile_source_file with source, path:
+    set full_src to resolve_file_uses with source, path
+    give back compile_source with full_src
 
 define compile_program_at with source, base:
     set full_src to resolve_uses with source, base

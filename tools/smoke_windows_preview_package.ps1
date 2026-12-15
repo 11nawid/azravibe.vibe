@@ -59,6 +59,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'test files: 2 passed, 0 failed, 0 discovery errors') {
             throw "The installed compiler could not run a project test: $result"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'bad syntax.vibe'), @('note: original line', 'set value to'))
+        $diagnostic = & $azra check 'bad syntax.vibe'
+        if ($LASTEXITCODE -eq 0 -or ($diagnostic -join [Environment]::NewLine) -notmatch 'bad syntax\.vibe:2: error: expected a value after to in assignment') {
+            throw "The installed compiler did not report the expected source location: $diagnostic"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

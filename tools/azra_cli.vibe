@@ -40,19 +40,19 @@ define cli_read_source with path:
 
 define cli_check with path:
     set source to cli_read_source with path
-    set code to compile_program_at with source, dir_of with path
+    set code to compile_source_file with source, path
     say "ok:", path, length of code, "instructions"
 
 define cli_build with path, out:
     set source to cli_read_source with path
-    set code to compile_program_at with source, dir_of with path
+    set code to compile_source_file with source, path
     set pe to build_bytecode_exe with code
     write pe to file out
     say "built:", out, length of pe, "bytes"
 
 define cli_run with path:
     set source to cli_read_source with path
-    set code to compile_program_at with source, dir_of with path
+    set code to compile_source_file with source, path
     execute with code
 
 define cli_format with argv:

@@ -90,7 +90,7 @@ define project_test_source with source:
     give back result
 
 define run_project_tests with path, source:
-    set expanded to resolve_uses with source, dir_of with path
+    set expanded to resolve_file_uses with source, path
     set tests to project_test_source with expanded
     set count to key "count" of tests
     if count equals 0:
