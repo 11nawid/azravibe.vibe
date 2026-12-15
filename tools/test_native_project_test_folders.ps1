@@ -20,7 +20,12 @@ Fixture $suite 'ignore me.vibe' @('use "unavailable helper"', 'say "unexpected n
 Fixture $suite 'ignore.txt' @('test "unexpected text execution":','    assert equals 1, 2')
 Fixture $good 'only test.vibe' @('test "all good":', '    assert equals 42, 42')
 
-function Run-Tests($Argument) {
+$default = Join-Path $root "default project"
+$defaultTests = Join-Path $default 'tests'
+New-Item -ItemType Directory -Path $defaultTests | Out-Null
+Fixture $defaultTests 'default.vibe' @('test "default discovery":', '    assert equals 3, 3')
+
+function Run-Tests($Argument, [string]$WorkingDirectory = $root) {
     $info = [Diagnostics.ProcessStartInfo]::new($Compiler)
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
@@ -29,7 +34,8 @@ function Run-Tests($Argument) {
     $info.StandardOutputEncoding = [Text.Encoding]::UTF8
     $info.StandardErrorEncoding = [Text.Encoding]::UTF8
     $info.ArgumentList.Add('test')
-    $info.ArgumentList.Add($Argument)
+    $info.WorkingDirectory = $WorkingDirectory
+    if ($null -ne $Argument) { $info.ArgumentList.Add($Argument) }
     $proc = [Diagnostics.Process]::Start($info)
     try {
         $stdout = $proc.StandardOutput.ReadToEndAsync()
@@ -61,4 +67,8 @@ $none = Run-Tests $empty
 Need ($none.Exit -eq 0 -and $none.Text.Contains('no .vibe test files found under')) 'report an empty directory without failing' $none
 $one = Run-Tests (Join-Path $good 'only test.vibe')
 Need ($one.Exit -eq 0 -and $one.Text.Contains('1 passed, 0 failed') -and -not $one.Text.Contains('test files:')) 'preserve single-file behavior' $one
+$auto = Run-Tests $null $default
+Need ($auto.Exit -eq 0 -and $auto.Text.Contains('PASS default discovery')) 'test without a path discovers project tests' $auto
+$absent = Run-Tests $null $empty
+Need ($absent.Exit -ne 0 -and $absent.Text.Contains('no such test directory: tests')) 'reports a missing default test folder' $absent
 "Native directory test smoke passed: $root"

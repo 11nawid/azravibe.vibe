@@ -66,7 +66,7 @@ try {
         throw "Generated executable produced incorrect output: $result"
     }
     Write-Output 'AZRA_INTEGRATED_VERIFY_CORE_PASS'
-    $result = & .\gen3.exe test
+    $result = & .\gen3.exe test --bootstrap
     if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'test programs passed:\s*7\b') {
         throw "Native test did not pass all seven fixtures: $result"
     }

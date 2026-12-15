@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$Compiler)
 $ErrorActionPreference = 'Stop'
 $Compiler = (Resolve-Path -LiteralPath $Compiler).Path
 
-function Start-Repl {
+function Start-Repl([switch]$NoCommand) {
     $info = [Diagnostics.ProcessStartInfo]::new($Compiler)
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
@@ -12,7 +12,7 @@ function Start-Repl {
     $info.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
     $info.StandardOutputEncoding = [Text.Encoding]::UTF8
     $info.StandardErrorEncoding = [Text.Encoding]::UTF8
-    $info.ArgumentList.Add('repl')
+    if (-not $NoCommand) { $info.ArgumentList.Add('repl') }
     [Diagnostics.Process]::Start($info)
 }
 
@@ -25,8 +25,8 @@ function Receive-Repl($Process,[string]$Prefix='') {
     $text
 }
 
-function Run-Transcript([string]$InputText,[switch]$WaitForPrompt) {
-    $p = Start-Repl
+function Run-Transcript([string]$InputText,[switch]$WaitForPrompt,[switch]$NoCommand) {
+    $p = Start-Repl -NoCommand:$NoCommand
     try {
         $prefix = ''
         if ($WaitForPrompt) {
@@ -94,6 +94,8 @@ Need ($transcript.Contains('... ') -and $transcript -match '(?m)azra> 46$') 'ret
 Need ($transcript.Contains('error: intentional') -and $transcript.Contains('wrong number of arguments for double') -and $transcript.Contains('division by zero') -and $transcript.Contains('expected a value after to in assignment') -and $transcript -match '(?m)azra> 15$') 'recovers from common errors' $transcript
 Need ($transcript.Contains('answer = 42') -and $transcript.Contains('no variables') -and $transcript.Contains('unknown builtin: double')) 'lists bindings and resets variables and functions' $transcript
 Need (-not $transcript.Contains('discarded text') -and -not $transcript.Contains('should not run') -and $transcript.Contains(':help, :vars')) 'cancel help and quit commands' $transcript
+$bare = Run-Transcript 'say 123' -NoCommand
+Need ($bare.Contains('azra> 123')) 'no command opens a working REPL' $bare
 $eof = Run-Transcript 'say "EOF line"'
 Need ($eof.Contains('EOF line')) 'executes a final line without a newline before EOF' $eof
 $oversize = Run-Transcript (('x' * 8200) + $lf + 'say 99' + $lf)

@@ -18,7 +18,7 @@ define print_help:
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
-    say "  azra test [FILE|FOLDER]       run project tests or the bootstrap fixtures"
+    say "  azra test [FILE|FOLDER]       run project tests (default: tests)"
     say "  azra init [NAME]              create a new project in this directory"
     say "  azra pkg init [NAME]          alias for azra init"
     say "  azra pkg add NAME[@VERSION]   select an offline registry requirement"
@@ -28,6 +28,7 @@ define print_help:
     say "  azra pkg publish DIR          publish to the offline registry"
     say "  azra pkg list                 list offline registry versions"
     say "  azra pkg tree                 show local packages"
+    say "  azra test --bootstrap         run the compiler fixture suite"
     say "  azra bootstrap                rebuild the compiler from the source tree"
 
 define print_version:
@@ -159,7 +160,7 @@ define cli_args with:
 define main with argv:
     set count to length of argv
     if count less_than 1:
-        print_help with
+        run_repl with
         give back 0
     set command to item 1 of argv
     if command equals "help" or command equals "--help" or command equals "-h":
@@ -176,10 +177,16 @@ define main with argv:
         give back 0
     if command equals "test":
         if count equals 1:
-            cli_test with
+            set is_folder to test_is_dir with "tests"
+            if is_folder equals false:
+                error "no such test directory: tests"
+            set ignored_result to run_project_test_folder with "tests"
             give back 0
         if count equals 2:
             set test_path to item 2 of argv
+            if test_path equals "--bootstrap":
+                cli_test with
+                give back 0
             set is_folder to test_is_dir with test_path
             if is_folder equals true:
                 set ignored_result to run_project_test_folder with test_path

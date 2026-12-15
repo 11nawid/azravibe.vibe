@@ -35,7 +35,8 @@ file with its top-level tests represented as generated functions, runs normal
 top-level setup exactly once, and calls tests in source order. Each test prints
 a RUN line before execution and a PASS line only if it returns normally. A file
 with no tests reports that and does not execute its setup. Running azra test
-without a path still runs the existing bootstrap fixture suite.
+without a path searches the tests directory. To run the compiler's fixture
+suite from the source checkout, use azra test --bootstrap.
 
 ## Native preview limits
 

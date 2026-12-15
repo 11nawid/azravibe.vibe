@@ -47,9 +47,10 @@ replaced. To rebuild with this compiler from the project root:
 
     .\target\azra_selfhosted.exe bootstrap
 
-To run the fixture suite:
+In current native previews, run the fixture suite with the following flag.
+Older saved self-hosted compilers use bare test instead:
 
-    .\target\azra_selfhosted.exe test
+    azra test --bootstrap
 
 On the 10-million-iteration benchmark, Azravibe and Rust produced the same
 checksum (135569). Median times including process startup were 138 ms and
