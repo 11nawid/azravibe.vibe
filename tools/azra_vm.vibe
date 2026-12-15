@@ -320,6 +320,39 @@ define vm_contains_value with haystack, needle:
     set ignored_result to host_exit with 1
     give back 0
 
+define vm_remove_list_item with items, index, count:
+    set k to index + 1
+    while k less_than= count:
+        set value to vm_list_item with items, k
+        set previous to k - 1
+        set ignored_result to host_poke with items + previous * 8, value
+        add 1 to k
+    give back host_poke with items, count - 1
+
+define vm_remove_value with collection, sought:
+    set target_type to vm_tag with collection
+    if target_type equals 0:
+        set value_type to vm_tag with sought
+        if value_type not_equals 0:
+            set ignored_result to host_say with "remove requires a number from a numeric variable"
+            give back host_exit with 1
+        give back vm_bnum with collection, sought, 5
+    if target_type not_equals 3:
+        set ignored_result to host_say with "remove requires a number or a list"
+        give back host_exit with 1
+    set items to vm_payload with collection
+    set count to vm_list_count with items
+    set index to 1
+    while index less_than= count:
+        set value to vm_list_item with items, index
+        set comparison to vm_bcmp with value, sought, 9
+        set match_value to vm_payload with comparison
+        if match_value equals 1:
+            set ignored_result to vm_remove_list_item with items, index, count
+            stop loop
+        add 1 to index
+    give back collection
+
 define vm_remove_map_key with target_map, target_key:
     set map_type to vm_tag with target_map
     set key_type to vm_tag with target_key
@@ -598,16 +631,24 @@ define vm_execute:
         if op equals 20:
             set idx to vm_pop
             set lst to vm_pop
+            set list_type to vm_tag with lst
+            set index_type to vm_tag with idx
+            if list_type not_equals 3:
+                set ignored_result to host_say with "remove item requires a list"
+                set ignored_result to host_exit with 1
+            if index_type not_equals 0:
+                set ignored_result to host_say with "remove item requires a whole-number index"
+                set ignored_result to host_exit with 1
             set p to vm_payload with lst
             set i to vm_payload with idx
             set cnt to vm_list_count with p
-            set k to i + 1
-            while k less_than= cnt:
-                set v to host_peek with p + k * 8
-                set k0 to k - 1
-                set ignored_result to host_poke with p + k0 * 8, v
-                add 1 to k
-            set ignored_result to host_poke with p, cnt - 1
+            if i less_than 1:
+                set ignored_result to host_say with "remove item index is out of range"
+                set ignored_result to host_exit with 1
+            if i greater_than cnt:
+                set ignored_result to host_say with "remove item index is out of range"
+                set ignored_result to host_exit with 1
+            set ignored_result to vm_remove_list_item with p, i, cnt
         set file_write_op to 0
         if op equals 21:
             set file_write_op to 1
@@ -830,6 +871,11 @@ define vm_execute:
             set target_key to vm_pop
             set target_map to vm_pop
             set ignored_result to vm_remove_map_key with target_map, target_key
+        if op equals 40:
+            set item_value to vm_pop
+            set collection to vm_pop
+            set updated to vm_remove_value with collection, item_value
+            set ignored_result to vm_push with updated
         add 1 to vm_pc
 
 define vm_boot:

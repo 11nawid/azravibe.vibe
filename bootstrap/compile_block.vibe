@@ -90,6 +90,19 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "remove" and second_word not_equals "item":
+            set from_at to find_word with words, "from"
+            if from_at less_than 3 or from_at not_equals length of words - 1:
+                error "expected remove VALUE from VARIABLE"
+            set item_expr to parse_expr with words, 2
+            set item_name to item from_at + 1 of words
+            emit_arg with code, "load", item_name
+            emit_node with code, key "node" of item_expr
+            emit_op with code, "removevalue"
+            emit_arg with code, "store", item_name
+            add 1 to i
+            skip next
+
         if head equals "remove":
             set item_at to find_word with words, "item"
             set from_at to find_word with words, "from"
