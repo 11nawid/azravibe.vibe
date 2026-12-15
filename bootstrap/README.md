@@ -1,5 +1,16 @@
 # Self-hosted Azra compiler
 
+
+## Windows native rebuild
+
+The current Windows rebuild is documented in [Native bootstrap verification](../docs/native_bootstrap_verification.md).
+A compatible native compiler can run its own bootstrap command without a Rust
+compiler or a Rust-built Azra interpreter. The verification script stages two
+native generations and compares their hashes before running smoke tests.
+
+The round notes below document earlier checkpoints and known language feature
+gaps. They are not the current Windows rebuild instructions.
+
 This directory is the beginning of a compiler and runtime written **in Azra
 itself** (`.vibe`), not in Rust, C, C++ or JavaScript.
 

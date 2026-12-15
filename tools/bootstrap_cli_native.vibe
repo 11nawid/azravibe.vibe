@@ -1,0 +1,3 @@
+note: The native VM can write byte lists as actual binary files.
+use "bootstrap_cli.vibe"
+write out to file "target/azra_native.bin"

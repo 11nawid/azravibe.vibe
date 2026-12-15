@@ -1,0 +1,10 @@
+note: The self-hosted compiler evaluates file destination expressions.
+use "../compiler.vibe"
+use "../vm.vibe"
+
+set source to "set dest to \"target/azra_write_\" + \"path.txt\"\nwrite \"long payload\" to file dest\nwrite \"ok\" to file dest"
+set code to compile_source with source
+set ignored to execute with code
+set got to read file "target/azra_write_path.txt"
+assert equals got, "ok"
+say "dynamic write path passed"

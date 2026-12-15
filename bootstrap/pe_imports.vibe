@@ -56,14 +56,16 @@ define build_dll_specs with code:
         if key "op" of ins equals "call":
             set nm to key "arg" of ins
             if dm has key nm:
-                if wanted has key nm equals false:
+                set has_wanted_slot to wanted has key nm
+                if has_wanted_slot equals false:
                     set key nm of wanted to true
                     add nm to wanted_list
             if nm starts with "gui_":
                 set has_gui to true
     if has_gui equals true:
         for each fn in gui_needed_funcs:
-            if wanted has key fn equals false:
+            set has_wanted_slot to wanted has key fn
+            if has_wanted_slot equals false:
                 set key fn of wanted to true
                 add fn to wanted_list
 

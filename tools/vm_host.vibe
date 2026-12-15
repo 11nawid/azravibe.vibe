@@ -1,10 +1,51 @@
 note: vm_host.vibe - host helpers for the Azra-written native VM.
 note: Uses only kernel32 calls and the host_byte/host_poke stubs.
 
+set heap_limit to 1073741824
+
+define host_heap_check with n:
+    if n greater_than heap_limit - heap_ptr:
+        set ignored_result to host_say with "Azravibe VM heap exhausted"
+        set ignored_result to host_exit with 1
+
 define host_new with n:
+    note: reuse freed blocks first (list node: [next][size]); search the
+    note: whole list for a fit and split blocks at least twice the request.
+    set cur to free_head
+    set prev to 0
+    while cur not_equals 0:
+        set fsize to host_peek with cur + 8
+        if fsize greater_than= n:
+            set fnext to host_peek with cur
+            if fsize greater_than= n + 16:
+                set rem to cur + n
+                set ignored_result to host_poke with rem, fnext
+                set ignored_result to host_poke with rem + 8, fsize - n
+                if prev equals 0:
+                    set free_head to rem
+                otherwise:
+                    set ignored_result to host_poke with prev, rem
+                give back cur
+            otherwise:
+                if prev equals 0:
+                    set free_head to fnext
+                otherwise:
+                    set ignored_result to host_poke with prev, fnext
+                give back cur
+        set prev to cur
+        set cur to host_peek with cur
+    set ignored_result to host_heap_check with n
     set addr to HEAP_VA + heap_ptr
     add n to heap_ptr
     give back addr
+
+define host_free with ptr, size:
+    if size less_than 16:
+        give back 0
+    set ignored_result to host_poke with ptr, free_head
+    set ignored_result to host_poke with ptr + 8, size
+    set free_head to ptr
+    give back 0
 
 define host_copy with dst, src, n:
     set i to 0
@@ -53,6 +94,16 @@ define host_str_slice with h, start, count:
 define host_str_concat with a, b:
     set la to host_strlen2 with a
     set lb to host_strlen2 with b
+    note: if a ends exactly at the bump-allocator top, extend it in place.
+    note: incremental building (loader, tokenizer) is then linear in heap
+    note: and time instead of copying the whole prefix on every append.
+    set top to HEAP_VA + heap_ptr
+    if a + la + 1 equals top:
+        set ignored_result to host_heap_check with lb
+        set ignored_result to host_copy with a + la, b, lb
+        set ignored_result to host_poke_byte with a + la + lb, 0
+        add lb to heap_ptr
+        give back a
     set addr to host_new with la + lb + 1
     set ignored_result to host_copy with addr, a, la
     set ignored_result to host_copy with addr + la, b, lb
@@ -81,31 +132,32 @@ define host_num_to_str with n:
         set ignored_result to host_poke_byte with buf + 1, 0
         give back buf
     set x to n
-    if x less_than 0:
-        set x to 0 - x
     set pos to 0
-    while x greater_than 0:
-        set q to 0
-        set r to x
-        while r greater_than= 10:
-            subtract 10 from r
-            add 1 to q
-        set d to r
-        add 48 to d
+    if n less_than 0:
+        set x to 0 - n
+        set ignored_result to host_poke_byte with buf, 45
+        set pos to 1
+    set places to host_new with 152
+    set place to 1
+    set count to 0
+    while place less_than= x:
+        set ignored_result to host_poke with places + count * 8, place
+        add 1 to count
+        if count equals 19:
+            stop loop
+        set place to place * 10
+    while count greater_than 0:
+        subtract 1 from count
+        set place to host_peek with places + count * 8
+        set d to 48
+        while x greater_than= place:
+            subtract place from x
+            add 1 to d
         set ignored_result to host_poke_byte with buf + pos, d
         add 1 to pos
-        set x to q
-    set rev to host_new with pos + 1
-    set j to 0
-    while j less_than pos:
-        set c to host_byte with buf + j
-        set ignored_result to host_poke_byte with rev + pos - j - 1, c
-        add 1 to j
-    set ignored_result to host_poke_byte with rev + pos, 0
-    if n less_than 0:
-        set dash to host_lit with "-"
-        give back host_str_concat with dash, rev
-    give back rev
+    set ignored_result to host_poke_byte with buf + pos, 0
+    set ignored_result to host_free with places, 152
+    give back buf
 
 define host_str_find with h, sub:
     set ls to host_strlen2 with sub
@@ -136,26 +188,21 @@ define host_say with h:
     set ignored_result to WriteFile with handle, SCRATCH + 16, 1, SCRATCH, 0
 
 define host_write_bytes with pathh, datah:
-    set handle to CreateFileA with pathh, 1073741824, 1, 0, 4, 128, 0
-    if handle equals -1:
-        give back 0
     set n to host_strlen2 with datah
-    set ignored_result to WriteFile with handle, datah, n, SCRATCH, 0
-    set ignored_result to CloseHandle with handle
-    give back 1
+    give back host_write_buffer with pathh, datah, n
 
 define host_write_buffer with pathh, buf, n:
-    set handle to CreateFileA with pathh, 1073741824, 1, 0, 4, 128, 0
+    set handle to CreateFileA with pathh, 1073741824, 1, 0, 2, 128, 0
     if handle equals -1:
         give back 0
-    set ignored_result to WriteFile with handle, buf, n, SCRATCH, 0
+    set wrote to WriteFile with handle, buf, n, SCRATCH, 0
     set ignored_result to CloseHandle with handle
-    give back 1
+    give back wrote
 
 define host_read_bytes with pathh:
-    set handle to CreateFileA with pathh, 2147483648, 1, 0, 4, 128, 0
+    set handle to CreateFileA with pathh, 2147483648, 1, 0, 3, 128, 0
     if handle equals -1:
-        give back 0
+        give back host_lit with ""
     set n to GetFileSize with handle, 0
     set buf to host_new with n + 1
     set ignored_result to ReadFile with handle, buf, n, SCRATCH, 0
@@ -164,7 +211,7 @@ define host_read_bytes with pathh:
     give back buf
 
 define host_file_exists with pathh:
-    set handle to CreateFileA with pathh, 0, 0, 0, 4, 128, 0
+    set handle to CreateFileA with pathh, 0, 1, 0, 3, 128, 0
     if handle equals -1:
         give back 0
     set ignored_result to CloseHandle with handle

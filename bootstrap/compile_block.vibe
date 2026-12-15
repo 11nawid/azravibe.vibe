@@ -79,11 +79,18 @@ define compile_block with lines, start, base_indent, offset:
             skip next
 
         if head equals "write":
-            set last_at to length of words
-            set path to unquote with item last_at of words
             set r to parse_expr with words, 2
+            set path_at to key "pos" of r + 2
+            set path_token to item path_at of words
+            set quoted_path to is_quoted with path_token
             emit_node with code, key "node" of r
-            emit_arg with code, "writefile", path
+            if quoted_path equals true and path_at equals length of words:
+                set path to unquote with path_token
+                emit_arg with code, "writefile", path
+            otherwise:
+                set path_r to parse_expr with words, path_at
+                emit_node with code, key "node" of path_r
+                emit_op with code, "writefilev"
             add 1 to i
             skip next
 
@@ -188,16 +195,35 @@ define compile_block with lines, start, base_indent, offset:
             patch_arg with code, jf_index, offset + length of code + 1
             set i to next_i
             set after_words to empty list
+            set after_indent to -1
             if i less_than= count:
                 set after_words to key "words" of item i of lines
+                set after_indent to key "indent" of item i of lines
             if length of after_words greater_than 0:
                 set after_head to item 1 of after_words
-                if after_head equals "otherwise":
-                    set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
-                    set other_code to key "code" of other
-                    for each ins in other_code:
-                        add ins to code
-                    set i to key "next" of other
+                set after_second to ""
+                if length of after_words greater_than 1:
+                    set after_second to item 2 of after_words
+                if after_head equals "otherwise" and after_indent equals base_indent:
+                    if after_second equals "if":
+                        note: otherwise if COND: compile the condition here
+                        note: and jump over the body when it is false.
+                        set r2 to parse_expr with after_words, 3
+                        emit_node with code, key "node" of r2
+                        set jf2_index to length of code + 1
+                        emit_arg with code, "jf", 0
+                        set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
+                        set other_code to key "code" of other
+                        for each ins in other_code:
+                            add ins to code
+                        patch_arg with code, jf2_index, offset + length of code + 1
+                        set i to key "next" of other
+                    otherwise:
+                        set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
+                        set other_code to key "code" of other
+                        for each ins in other_code:
+                            add ins to code
+                        set i to key "next" of other
             patch_arg with code, jmp_index, offset + length of code + 1
             skip next
 
@@ -421,6 +447,7 @@ define compile_block with lines, start, base_indent, offset:
         if second_word equals "with":
             set call_r to parse_expr with words, 1
             emit_node with code, key "node" of call_r
+            emit_op with code, "pop"
 
         add 1 to i
 

@@ -1,0 +1,3 @@
+note: The legacy interpreter renders lists as text, so serialize only for the initial seed.
+set serialized_native_pe to to json out
+write serialized_native_pe to file "target/azra_native.json"

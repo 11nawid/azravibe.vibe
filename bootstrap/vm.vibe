@@ -22,6 +22,18 @@ define copy_map with source:
         set key k of target to key k of source
     give back target
 
+define env_free with m:
+    give back nothing
+
+define list_free with m:
+    give back nothing
+
+note: environments form a chain through "__parent" links instead of a full
+note: copy per call; copying burned over a gigabyte of bump-allocated heap
+note: during large compilations on the native runtime. Stores write to the
+note: current map (shadowing), loads walk the chain, and list or map values
+note: stay shared by reference, matching the old copy semantics for programs.
+
 define binary with st, op:
     set b to pop_from with st
     set a to pop_from with st
@@ -199,9 +211,17 @@ define execute with code:
         if op equals "load":
             set envmap to key "env" of st
             set name to key "arg" of ins
-            set known_env to envmap has key name
-            if known_env equals true:
-                set value to key name of envmap
+            set value to nothing
+            set found to false
+            set cur_env to envmap
+            while cur_env not_equals nothing:
+                set known2 to cur_env has key name
+                if known2 equals true:
+                    set value to key name of cur_env
+                    set found to true
+                    stop loop
+                set cur_env to key "__parent" of cur_env
+            if found equals true:
                 push_to with st, value
             otherwise:
                 set funcs to key "funcs" of st
@@ -256,7 +276,14 @@ define execute with code:
             set envmap to key "env" of st
             set name to key "arg" of ins
             set v to pop_from with st
-            set cur to key name of envmap
+            set cur to nothing
+            set cur_env to envmap
+            while cur_env not_equals nothing:
+                set known2 to cur_env has key name
+                if known2 equals true:
+                    set cur to key name of cur_env
+                    stop loop
+                set cur_env to key "__parent" of cur_env
             add v to cur
             set key name of envmap to cur
             add 1 to pc
@@ -267,8 +294,11 @@ define execute with code:
             remove item idx from lst
             add 1 to pc
             skip next
-        if op equals "writefile":
-            set path to key "arg" of ins
+        if op equals "writefile" or op equals "writefilev":
+            if op equals "writefilev":
+                set path to pop_from with st
+            otherwise:
+                set path to key "arg" of ins
             set data to pop_from with st
             write data to file path
             add 1 to pc
@@ -283,12 +313,17 @@ define execute with code:
             repeat with k from cnt to 1 by -1:
                 set v to item k of popped
                 add v to ordered
+            list_free with popped
             push_to with st, ordered
             add 1 to pc
             skip next
         if op equals "say":
             set v to pop_from with st
             say v
+            add 1 to pc
+            skip next
+        if op equals "pop":
+            set discarded to pop_from with st
             add 1 to pc
             skip next
         if op equals "funcdef":
@@ -311,9 +346,11 @@ define execute with code:
             set k to pop_from with st
             set m to pop_from with st
             set found to false
-            for each ek in keys of m:
+            set eks to keys of m
+            for each ek in eks:
                 if ek equals k:
                     set found to true
+            list_free with eks
             push_to with st, found
             add 1 to pc
             skip next
@@ -345,16 +382,23 @@ define execute with code:
                 set oldenv to key "env" of st
                 set key "env" of frame to oldenv
                 set key "ret" of frame to pc + 1
+                set key "child" of frame to true
+                set key "fname" of frame to name
                 add frame to frames
-                set newenv to copy_map with oldenv
+                set newenv to empty map
+                set key "__parent" of newenv to oldenv
                 repeat with k from 1 to length of params:
                     set pname to item k of params
                     set pv to item k of ordered
                     set key pname of newenv to pv
                 set key "env" of st to newenv
+                list_free with ordered
+                list_free with popped
                 set pc to key "addr" of fn
                 skip next
             builtin_call with st, name, ordered
+            list_free with ordered
+            list_free with popped
             add 1 to pc
             skip next
         if op equals "ret":
@@ -367,8 +411,16 @@ define execute with code:
                     set v to pop_from with st
                 set frame to item n of frames
                 remove item n from frames
-                set key "env" of st to key "env" of frame
-                set pc to key "ret" of frame
+                set child_flag to key "child" of frame
+                set fname to key "fname" of frame
+                set ret_env to key "env" of frame
+                set ret_pc to key "ret" of frame
+                if fname not_equals "env_free":
+                    if child_flag equals true:
+                        env_free with key "env" of st
+                    env_free with frame
+                set key "env" of st to ret_env
+                set pc to ret_pc
                 push_to with st, v
                 skip next
             stop loop

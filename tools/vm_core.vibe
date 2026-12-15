@@ -7,6 +7,25 @@ set func_count to 0
 set frame_ptr to 0
 set vm_pc to 1
 set vm_running to 1
+set free_head to 0
+set vm_int_cache to 0
+set vm_func_cache to 0
+set vm_false_cell to 0
+set vm_true_cell to 0
+set vm_null_cell to 0
+
+define vm_init_cells:
+    set vm_int_cache to host_new with 65536
+    set vm_func_cache to host_new with 65536
+    set i to 0
+    while i less_than 4096:
+        set cache_slot to vm_int_cache + i * 16
+        set ignored_result to host_poke with cache_slot, 0
+        set ignored_result to host_poke with cache_slot + 8, i
+        add 1 to i
+    set vm_false_cell to vm_new with 2, 0
+    set vm_true_cell to vm_new with 2, 1
+    set vm_null_cell to vm_new with 5, 0
 
 define vm_new with tag, payload:
     set p to host_new with 16
@@ -98,6 +117,8 @@ define vm_env_get with h:
     give back 0
 
 define vm_func_set with h, addr, params:
+    set bucket to h modulo 4096
+    set ignored_result to host_poke with vm_func_cache + bucket * 16, 0
     set i to 0
     while i less_than func_count:
         set at to FUNC_BASE + i * 24
@@ -115,13 +136,22 @@ define vm_func_set with h, addr, params:
     give back 0
 
 define vm_func_find with h:
+    set bucket to h modulo 4096
+    set cache_at to vm_func_cache + bucket * 16
+    set cached_name to host_peek with cache_at
+    if cached_name equals h:
+        give back host_peek with cache_at + 8
     set i to 0
     while i less_than func_count:
         set at to FUNC_BASE + i * 24
         set nm to host_peek with at
         if nm equals h:
+            set ignored_result to host_poke with cache_at, h
+            set ignored_result to host_poke with cache_at + 8, at
             give back at
         add 1 to i
+    set ignored_result to host_poke with cache_at, h
+    set ignored_result to host_poke with cache_at + 8, 0
     give back 0
 
 define vm_frame_push with ret_pc, saved_env:
@@ -139,13 +169,20 @@ define vm_frame_pop:
     give back rp
 
 define vm_num with n:
+    if n greater_than= 0:
+        if n less_than 4096:
+            give back vm_int_cache + n * 16
     give back vm_new with 0, n
 
 define vm_bool with b:
+    if b equals 0:
+        give back vm_false_cell
+    if b equals 1:
+        give back vm_true_cell
     give back vm_new with 2, b
 
 define vm_null:
-    give back vm_new with 5, 0
+    give back vm_null_cell
 
 define vm_push_str with h:
     set v to vm_str with h

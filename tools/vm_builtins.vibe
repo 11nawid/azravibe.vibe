@@ -32,6 +32,8 @@ set h_normalize to 0
 set h_cli_args to 0
 set h_error to 0
 set h_exit to 0
+set h_env_free to 0
+set h_list_free to 0
 
 define vm_init_names:
     set h_length to host_lit with "length"
@@ -64,10 +66,12 @@ define vm_init_names:
     set h_cli_args to host_lit with "get_argv"
     set h_error to host_lit with "error"
     set h_exit to host_lit with "host_exit"
+    set h_env_free to host_lit with "env_free"
+    set h_list_free to host_lit with "list_free"
     give back 0
 
 define vm_char_str with c:
-    set p to host_new with 2
+    set p to host_new with 16
     set ignored_result to host_poke with p, c
     set ignored_result to host_poke_byte with p + 1, 0
     give back p
@@ -130,9 +134,9 @@ define vm_empty_list:
 
 define vm_empty_map:
     note: block = [count][cap][entries...]; cap lives in the old 8-byte gap.
-    set b to host_new with 272
+    set b to host_new with 528
     set ignored_result to host_poke with b, 0
-    set ignored_result to host_poke with b + 8, 16
+    set ignored_result to host_poke with b + 8, 32
     give back vm_new with 4, b
 
 define vm_list_room with cell, need:
@@ -155,6 +159,7 @@ define vm_list_room with cell, need:
         add 1 to i
     set np to nb + 8
     set ignored_result to host_poke with cell + 8, np
+    set ignored_result to host_free with lp - 8, 16 + cap * 8
     give back np
 
 define vm_map_room with cell, need:
@@ -179,6 +184,7 @@ define vm_map_room with cell, need:
         set ignored_result to host_poke with nb + 24 + i * 16, v
         add 1 to i
     set ignored_result to host_poke with cell + 8, nb
+    set ignored_result to host_free with mp, 16 + cap * 16
     give back nb
 
 define vm_upper with args, n:
@@ -241,41 +247,48 @@ define vm_split with args, n:
     set d to host_peek with args + 8
     set h to vm_payload with v
     set sep to vm_payload with d
-    if h equals 0:
-        give back vm_empty_list with
     set out to vm_empty_list with
-    set lp to vm_payload with out
-    set seplen to host_str_len with sep
-    if seplen less_than 1:
-        set n to host_str_len with h
-        if n less_than 1:
-        set i to 0
-        while i less_than n:
-            set ch to host_str_char with h, i + 1
-            set cv to vm_str with vm_char_str with ch
-            set cnt to vm_list_count with lp
-            set lp to vm_list_room with out, cnt + 1
-            set ignored_result to host_poke with lp + 8 + cnt * 8, cv
-            set ignored_result to host_poke with lp, cnt + 1
-            add 1 to i
+    if h equals 0:
         give back out
-    set start to 1
-    set found to host_str_find with h, sep
-    while found greater_than 0:
-        set piece to host_str_slice with h, start, found - start
-        set pv to vm_str with piece
-        set cnt to vm_list_count with lp
-        set lp to vm_list_room with out, cnt + 1
-        set ignored_result to host_poke with lp + 8 + cnt * 8, pv
-        set ignored_result to host_poke with lp, cnt + 1
-        set start to found + seplen
-        set found to host_str_find with h + start - 1, sep
-        if found greater_than 0:
-            add start - 1 to found
-    set restlen to host_str_len with h + start - 1
-    set rest to host_str_slice with h, start, restlen
+    set seplen to host_str_len with sep
+    set len to host_str_len with h
+    set cnt to 0
+    if seplen less_than 1:
+        set lp to vm_list_room with out, len
+        while cnt less_than len:
+            set ch to host_byte with h + cnt
+            set cv to vm_str with vm_char_str with ch
+            set ignored_result to host_poke with lp + 8 + cnt * 8, cv
+            add 1 to cnt
+        set ignored_result to host_poke with lp, cnt
+        give back out
+    set lp to vm_payload with out
+    set start to 0
+    set pos to 0
+    set last_match to len - seplen
+    while pos less_than= last_match:
+        set match to 1
+        set j to 0
+        while j less_than seplen:
+            set a to host_byte with h + pos + j
+            set b to host_byte with sep + j
+            if a not_equals b:
+                set match to 0
+                stop loop
+            add 1 to j
+        if match equals 1:
+            set piece to host_str_slice with h, start + 1, pos - start
+            set pv to vm_str with piece
+            set lp to vm_list_room with out, cnt + 1
+            set ignored_result to host_poke with lp + 8 + cnt * 8, pv
+            add 1 to cnt
+            set ignored_result to host_poke with lp, cnt
+            add seplen to pos
+            set start to pos
+        otherwise:
+            add 1 to pos
+    set rest to host_str_slice with h, start + 1, len - start
     set rv to vm_str with rest
-    set cnt to vm_list_count with lp
     set lp to vm_list_room with out, cnt + 1
     set ignored_result to host_poke with lp + 8 + cnt * 8, rv
     set ignored_result to host_poke with lp, cnt + 1
@@ -314,19 +327,41 @@ define vm_join with args, n:
     set lp to vm_payload with v
     set sep to vm_payload with d
     set cnt to vm_list_count with lp
-    set out to host_lit with ""
+    set sep_len to host_strlen2 with sep
+    set slots to host_new with cnt * 16
+    set total to 0
+    set i to 0
+    while i less_than cnt:
+        set it to host_peek with lp + 8 + i * 8
+        set t to vm_tag with it
+        set part to 0
+        set part_len to 0
+        if t equals 1:
+            set part to vm_payload with it
+        if t equals 0:
+            set num to vm_payload with it
+            set part to host_num_to_str with num
+        if part not_equals 0:
+            set part_len to host_strlen2 with part
+        set ignored_result to host_poke with slots + i * 16, part
+        set ignored_result to host_poke with slots + i * 16 + 8, part_len
+        add part_len to total
+        if i greater_than 0:
+            add sep_len to total
+        add 1 to i
+    set out to host_new with total + 1
+    set cursor to out
     set i to 0
     while i less_than cnt:
         if i greater_than 0:
-            set out to host_str_concat with out, sep
-        set item to host_peek with lp + 8 + i * 8
-        set t to vm_tag with item
-        if t equals 1:
-            set s to vm_payload with item
-            set out to host_str_concat with out, s
-        if t equals 0:
-            set num to vm_payload with item
-            set ns to host_num_to_str with num
-            set out to host_str_concat with out, ns
+            set ignored_result to host_copy with cursor, sep, sep_len
+            add sep_len to cursor
+        set part to host_peek with slots + i * 16
+        set part_len to host_peek with slots + i * 16 + 8
+        if part_len greater_than 0:
+            set ignored_result to host_copy with cursor, part, part_len
+            add part_len to cursor
         add 1 to i
+    set ignored_result to host_poke_byte with cursor, 0
+    set ignored_result to host_free with slots, cnt * 16
     give back vm_str with out

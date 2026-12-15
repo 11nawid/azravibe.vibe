@@ -1,0 +1,10 @@
+note: Azravibe modulo is nonnegative, regardless of the signs of the operands.
+assert equals -1 modulo 4294967296, 4294967295
+assert equals -7 modulo 3, 2
+assert equals -7 modulo -3, 2
+assert equals 7 modulo -3, 1
+assert equals -7 / 3, -2
+assert equals 1 equals true, false
+assert equals "text" equals true, false
+assert equals "text" not_equals true, true
+say "signed arithmetic and typed equality passed"

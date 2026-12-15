@@ -80,14 +80,26 @@ define parse_primary with words, pos:
     set direct_builtins to ",round,floor,ceil,abs,sqrt,sin,cos,tan,exp,log,log10,normalize,random decimal,current time,"
     set dsearch to "," + t + ","
     if direct_builtins contains dsearch:
-        set arg_r to parse_primary with words, next
+        set arg_at to next
+        set maybe_of to peek with words, next
+        if maybe_of equals "of":
+            set arg_at to next + 1
+        set arg_r to parse_primary with words, arg_at
         set args to empty list
         add key "node" of arg_r to args
         set n to make_call with t, args
         give back pack with n, key "pos" of arg_r
 
     if t equals "replace":
-        set r1 to parse_expr with words, next
+        set ft to peek with words, next
+        set after_ft to peek with words, next + 1
+        set fq to is_quoted with ft
+        set fd to is_digit_start with ft
+        if after_ft equals "with" and fq equals false and fd equals false:
+            set vn to leaf with "var", ft
+            set r1 to pack with vn, next + 1
+        otherwise:
+            set r1 to parse_expr with words, next
         set p1 to key "pos" of r1
         set r2 to parse_expr with words, p1 + 1
         set p2 to key "pos" of r2
@@ -100,7 +112,15 @@ define parse_primary with words, pos:
         give back pack with n, key "pos" of r3
 
     if t equals "split" or t equals "join":
-        set r1 to parse_expr with words, next
+        set ft to peek with words, next
+        set after_ft to peek with words, next + 1
+        set fq to is_quoted with ft
+        set fd to is_digit_start with ft
+        if after_ft equals "with" and fq equals false and fd equals false:
+            set vn to leaf with "var", ft
+            set r1 to pack with vn, next + 1
+        otherwise:
+            set r1 to parse_expr with words, next
         set p1 to key "pos" of r1
         set r2 to parse_expr with words, p1 + 1
         set args to empty list

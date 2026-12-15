@@ -166,7 +166,8 @@ define collect_vars with code, base_rva:
             set key ak of fn_at to key "arg" of ins
             for each p in key "params" of ins:
                 set full to key "arg" of ins + "." + p
-                if var_map has key full equals false:
+                set has_var_map_slot to var_map has key full
+                if has_var_map_slot equals false:
                     add 1 to var_count
                     set vi2 to var_count - 1
                     set slot_rva to base_rva + vi2 * 8
@@ -182,10 +183,12 @@ define collect_vars with code, base_rva:
         if op equals "store" or op equals "load" or op equals "addto":
             set nm to key "arg" of ins
             set full to nm
-            if global_names has key nm equals false:
+            set has_global_names_slot to global_names has key nm
+            if has_global_names_slot equals false:
                 if cur_fn not_equals "":
                     set full to cur_fn + "." + nm
-            if var_map has key full equals false:
+            set has_var_map_slot to var_map has key full
+            if has_var_map_slot equals false:
                 add 1 to var_count
                 set vi2 to var_count - 1
                 set slot_rva to base_rva + vi2 * 8
@@ -330,6 +333,7 @@ define build_bytecode_exe with code:
     note: programs use the relocatable multi-DLL PE builder.
     if length of code greater_than 200:
         give back build_multi_exe with code
+    set idata_rva to 8192
     set strmap to empty map
     set strdata to empty list
     set jump_map to empty map

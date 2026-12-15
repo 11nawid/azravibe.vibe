@@ -6,15 +6,18 @@ note: native_emit.vibe — bytecode to x64 instruction emission, written in Azra
 
 define var_slot_va with name, cur_func, var_map, global_names:
     set slot_name to name
-    if global_names has key name equals false:
+    set has_global_names_slot to global_names has key name
+    if has_global_names_slot equals false:
         if cur_func not_equals "":
             set scoped to cur_func + "." + name
             if var_map has key scoped:
                 set slot_name to scoped
-    if var_map has key slot_name equals false:
+    set has_var_map_slot to var_map has key slot_name
+    if has_var_map_slot equals false:
         set slot_name to name
-    if var_map has key slot_name equals false:
-        give back 8448
+    set has_var_map_slot to var_map has key slot_name
+    if has_var_map_slot equals false:
+        error "native variable has no allocated slot: " + name
     give back key slot_name of var_map
 
 define emit_movabs_rax with code, value:
@@ -377,6 +380,27 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
             if length of tstack greater_than 0:
                 remove item length of tstack from tstack
             add "n" to tstack
+        if op equals "div" or op equals "mod":
+            note: pop divisor and dividend; sign-extend RAX; signed divide by RCX.
+            emit_byte with native, 89
+            emit_byte with native, 88
+            emit_byte with native, 72
+            emit_byte with native, 153
+            emit_byte with native, 72
+            emit_byte with native, 247
+            emit_byte with native, 249
+            if op equals "div":
+                emit_byte with native, 80
+            otherwise:
+                note: idiv gives a signed remainder; Azravibe uses a nonnegative remainder.
+                set mod_bytes to 72, 133, 210, 121, 11, 72, 133, 201, 121, 3, 72, 247, 217, 72, 1, 202, 82
+                for each mod_byte in mod_bytes:
+                    emit_byte with native, mod_byte
+            if length of tstack greater_than 0:
+                remove item length of tstack from tstack
+            if length of tstack greater_than 0:
+                remove item length of tstack from tstack
+            add "n" to tstack
         if op equals "addto":
             set name to key "arg" of ins
             set slot_va to var_slot_va with name, cur_func, var_map, global_names
@@ -482,6 +506,10 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                     emit_rel_call with native, 4096 + f_off
                     emit_byte with native, 80
                     add "n" to tstack
+        if op equals "pop":
+            emit_byte with native, 88
+            if length of tstack greater_than 0:
+                remove item length of tstack from tstack
         if op equals "jmp" or op equals "jf":
             set target_bc to key "arg" of ins
             set tk to "__" + target_bc

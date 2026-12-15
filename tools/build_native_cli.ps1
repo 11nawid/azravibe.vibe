@@ -9,9 +9,16 @@ param(
 $ErrorActionPreference = "Stop"
 Push-Location (Split-Path -Parent $PSScriptRoot)
 
+$driver = Join-Path $PSScriptRoot ('_seed_' + [guid]::NewGuid().ToString('N') + '.vibe')
 try {
-    & $HostAzra run tools/bootstrap_cli.vibe
-    if ($LASTEXITCODE -ne 0) { throw "bootstrap_cli.vibe failed with exit $LASTEXITCODE" }
+    $imports = @('use "../bootstrap/loader.vibe"', 'use "../bootstrap/codegen.vibe"', 'use "../bootstrap/native_emit.vibe"') -join [Environment]::NewLine
+    $kernel = Get-Content -LiteralPath 'tools/bootstrap_kernel.vibe' -Raw
+    $source = $imports + [Environment]::NewLine + [Environment]::NewLine + $kernel +
+        [Environment]::NewLine + 'set out to native_rebuild_driver with' + [Environment]::NewLine
+    $finish = Get-Content -LiteralPath 'tools/bootstrap_cli_seed.vibe' -Raw
+    [IO.File]::WriteAllText($driver, $source + [Environment]::NewLine + $finish)
+    & $HostAzra run $driver
+    if ($LASTEXITCODE -ne 0) { throw "Azravibe seed bootstrap failed with exit $LASTEXITCODE" }
 
     $json = Get-Content "target/azra_native.json" -Raw | ConvertFrom-Json
     [IO.File]::WriteAllBytes((Join-Path (Get-Location) $Out), [byte[]]$json)
@@ -19,5 +26,6 @@ try {
     Write-Host "azra.exe written: $len bytes"
 }
 finally {
+    if (Test-Path -LiteralPath $driver) { Remove-Item -LiteralPath $driver }
     Pop-Location
 }

@@ -48,7 +48,8 @@ define emit_int_to_str with code, buf_rva:
         add 256 to back
     emit_byte with code, back
 
-    emit_byte with code, 73
+    note: test r11 against itself to recover the original sign.
+    emit_byte with code, 77
     emit_byte with code, 133
     emit_byte with code, 219
     emit_byte with code, 121

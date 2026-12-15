@@ -73,6 +73,8 @@ define is_separator with ch, in_string:
         give back true
     if ch equals ",":
         give back true
+    if ch equals "\r":
+        give back true
     give back false
 
 define tokenize_line with raw:
@@ -238,6 +240,10 @@ define parse_args with words, pos:
     while p less_than= length of words:
         set t to peek with words, p
         set opw to is_op_word with t
+        if t equals "to":
+            set after_to to peek with words, p + 1
+            if after_to equals "json":
+                set opw to false
         if opw equals true:
             stop loop
         set r to parse_expr with words, p

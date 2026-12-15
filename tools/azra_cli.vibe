@@ -9,22 +9,28 @@ define print_help:
     say "  build  compile a .vibe program into a native PE32+ EXE"
     say "  run    compile and execute a .vibe program"
     say "  check  compile a .vibe program and report its size"
-    say "  test   compile and verify every bootstrap test program"
+    say "  test   run the bootstrap test fixtures and their assertions"
+
+define cli_read_source with path:
+    set exists to file exists path
+    if exists equals false:
+        error "source file not found or unavailable: " + path
+    give back read file path
 
 define cli_check with path:
-    set source to read file path
+    set source to cli_read_source with path
     set code to compile_program_at with source, dir_of with path
     say "ok:", path, length of code, "instructions"
 
 define cli_build with path, out:
-    set source to read file path
+    set source to cli_read_source with path
     set code to compile_program_at with source, dir_of with path
     set pe to build_bytecode_exe with code
     write pe to file out
     say "built:", out, length of pe, "bytes"
 
 define cli_run with path:
-    set source to read file path
+    set source to cli_read_source with path
     set code to compile_program_at with source, dir_of with path
     execute with code
 
@@ -32,23 +38,33 @@ define cli_test:
     set tests to "bootstrap/tests/native.vibe", "bootstrap/tests/bytecode_native.vibe", "bootstrap/tests/variables_native.vibe", "bootstrap/tests/jumps.vibe", "bootstrap/tests/concat_native.vibe", "bootstrap/tests/gui_native.vibe", "bootstrap/tests/gui_framework_native.vibe"
     set passed to 0
     for each path in tests:
-        set source to read file path
+        set source to cli_read_source with path
         set code to compile_program_at with source, dir_of with path
-        set pe to build_bytecode_exe with code
-        if length of pe greater_than 0:
-            add 1 to passed
-    say "test programs compiled:", passed
+        set ignored_result to execute with code
+        add 1 to passed
+    say "test programs passed:", passed
 
 define cli_args with:
     give back get_argv with
 
 define main with argv:
     set count to length of argv
-    if count less_than 2:
+    if count less_than 1:
         print_help with
         give back 0
     set command to item 1 of argv
-    set path to item 2 of argv
+    if command equals "bootstrap":
+        set rebuilt_native to native_rebuild_driver with
+        write rebuilt_native to file "target/azra_native.bin"
+        give back 0
+    set path to ""
+    if count greater_than 1:
+        set path to item 2 of argv
+    if command not_equals "test":
+        if command not_equals "help":
+            if count less_than 2:
+                print_help with
+                give back 0
     set out to "app.exe"
     set i to 3
     while i less_than= count:

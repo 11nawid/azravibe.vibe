@@ -45,8 +45,8 @@ define vm_to_json with v:
         while i less_than cnt:
             if i greater_than 0:
                 set out to host_str_concat with out, ","
-            set item to host_peek with p + 8 + i * 8
-            set js to vm_to_json with item
+            set it to host_peek with p + 8 + i * 8
+            set js to vm_to_json with it
             set out to host_str_concat with out, js
             add 1 to i
         set close to host_lit with "]"

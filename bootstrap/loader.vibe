@@ -1,6 +1,31 @@
 note: loader.vibe — resolves `use` module imports for the Azra-written compiler.
 use "compiler.vibe"
 
+define normalize_path with path:
+    set norm to replace "\\" with "/" in path
+    set parts to split norm by "/"
+    set out to ""
+    set i to 1
+    while i less_than= length of parts:
+        set p to item i of parts
+        if p equals "..":
+            if out not_equals "":
+                set segs to split out by "/"
+                set out to ""
+                set j to 1
+                while j less_than length of segs:
+                    if j greater_than 1:
+                        set out to out + "/"
+                    set out to out + item j of segs
+                    add 1 to j
+        otherwise:
+            if p not_equals "." and p not_equals "":
+                if out not_equals "":
+                    set out to out + "/"
+                set out to out + p
+        add 1 to i
+    give back out
+
 define dir_of with path:
     set norm to replace "\\" with "/" in path
     set parts to split norm by "/"
@@ -12,16 +37,16 @@ define dir_of with path:
             set out to out + "/"
         set out to out + item i of parts
         add 1 to i
-    give back out
+    give back normalize_path with out
 
 define module_file with base, rel:
     if base equals "":
-        give back rel
-    give back base + "/" + rel
+        give back normalize_path with rel
+    give back normalize_path with base + "/" + rel
 
 define resolve_uses_rec with source, seen, base:
     set lines to split source by "\n"
-    set out to ""
+    set resolved_pieces to empty list
     for each ln in lines:
         if ln starts with "use ":
             set parts to split ln by "\""
@@ -33,17 +58,21 @@ define resolve_uses_rec with source, seen, base:
                 set full to module_file with base, mod_path
                 set full_ok to file exists full
                 if full_ok equals false:
-                    set full to mod_path
+                    set full to normalize_path with mod_path
+                    set full_ok to file exists full
+                if full_ok equals false:
+                    error "module not found: " + mod_path
                 set seen_hit to seen has key full
                 if seen_hit equals false:
                     set key full of seen to true
                     set mod_src to read file full
                     set child_base to dir_of with full
                     set resolved_mod to resolve_uses_rec with mod_src, seen, child_base
-                    set out to out + resolved_mod + "\n"
+                    add resolved_mod to resolved_pieces
             skip next
-        set out to out + ln + "\n"
-    give back out
+        add ln to resolved_pieces
+    add "" to resolved_pieces
+    give back join resolved_pieces with "\n"
 
 define resolve_uses with source, base:
     set seen to empty map
