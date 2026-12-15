@@ -40,6 +40,8 @@ Fixture 'remove_map_key.vibe' @('set fields to empty map','set key "first" of fi
 Fixture 'invalid_remove_map_key.vibe' @('set fields to empty map','remove key 3 from fields')
 Fixture 'remove_value.vibe' @('set items to 1, 2, 2, 3','set linked to items','remove 2 from linked','remove 7 from items','say join items with ","','set total to -3','remove 2 from total','say total','set letters to "a", "b", "a"','remove "a" from letters','say join letters with ","')
 Fixture 'remove_index_range.vibe' @('set items to 1, 2','remove item 3 from items')
+Fixture 'embedded_strings.vibe' @('use "std/string"','say repeat_text with "ab", 3','say pad_left with "cat", 5, "."','say pad_right with "cat", 5, "."','say ends_with with "hello", "lo"','say ends_with with "hello", "dog"','say starts_with_text with "hello", ""','say starts_with_text with "", ""','say starts_with_text with "", "he"','say starts_with_text with "hello", "he"','say starts_with_text with "hello", "lo"','say clean with "  hello  "')
+Fixture 'invalid_prefix.vibe' 'say "hello" starts with 3'
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -88,7 +90,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('remove_map_key',("first,last`nfalse`nfirst,last,after`n3")),@('remove_value',("1,2,3`n-5`nb,a")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('remove_map_key',("first,last`nfalse`nfirst,last,after`n3")),@('remove_value',("1,2,3`n-5`nb,a")),@('embedded_strings',("ababab`n..cat`ncat..`ntrue`nfalse`ntrue`ntrue`nfalse`ntrue`nfalse`nhello")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)
@@ -136,6 +138,9 @@ try {
     $badIndexRef = Run-Case $Reference @('run','remove_index_range.vibe')
     $badIndexNative = Run-Case $Native @('run','remove_index_range.vibe')
     Result 'remove item rejects an out-of-range index' ($badIndexRef.Exit -gt 0 -and $badIndexNative.Exit -gt 0 -and $badIndexNative.Text -like '*out of range*') "Rust=$($badIndexRef.Exit); native=$($badIndexNative.Exit) ($($badIndexNative.Text))"
+    $badPrefixRef = Run-Case $Reference @('run','invalid_prefix.vibe')
+    $badPrefixNative = Run-Case $Native @('run','invalid_prefix.vibe')
+    Result 'starts with rejects a numeric prefix without crashing' ($badPrefixRef.Exit -gt 0 -and $badPrefixNative.Exit -gt 0 -and $badPrefixNative.Text -like '*starts with requires two strings*') "Rust=$($badPrefixRef.Exit); native=$($badPrefixNative.Exit) ($($badPrefixNative.Text))"
     foreach ($file in @('missing.vibe','invalid.vibe')) {
         foreach ($verb in @('check','run')) {
             $a = Run-Case $Reference @($verb,$file)

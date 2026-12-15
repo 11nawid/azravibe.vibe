@@ -89,6 +89,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($mapResult -join '').Trim() -cne '0,2,4') {
             throw "The installed compiler could not map with an embedded-library callback: $mapResult"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'string helpers.vibe'), @('use "std/string"','say starts_with_text with "hello", ""','say pad_left with "cat", 5, "."'))
+        $strings = & $azra run 'string helpers.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($strings -join ',') -cne 'true,..cat') {
+            throw "The installed compiler could not use its embedded string helpers: $strings"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

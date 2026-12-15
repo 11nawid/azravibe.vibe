@@ -21,6 +21,10 @@ define native_std_source with path:
         set bundled_collections to "__AZRA_EMBED_COLLECTIONS__"
         if bundled_collections not_equals "__AZRA_EMBED_COLLECTIONS__":
             give back bundled_collections
+    if path equals "std/string.vibe":
+        set bundled_string to "__AZRA_EMBED_STRING__"
+        if bundled_string not_equals "__AZRA_EMBED_STRING__":
+            give back bundled_string
     give back ""
 
 define path_is_absolute with path:

@@ -784,13 +784,18 @@ define vm_execute:
         if op equals 29:
             set b to vm_pop
             set a to vm_pop
-            set h to vm_payload with a
-            set s to vm_payload with b
-            set pos to host_str_find with h, s
-            if pos equals 1:
-                set ignored_result to vm_push_bool with 1
-            otherwise:
-                set ignored_result to vm_push_bool with 0
+            set a_type to vm_tag with a
+            set b_type to vm_tag with b
+            if a_type not_equals 1:
+                set ignored_result to host_say with "starts with requires two strings"
+                set ignored_result to host_exit with 1
+            if b_type not_equals 1:
+                set ignored_result to host_say with "starts with requires two strings"
+                set ignored_result to host_exit with 1
+            set text_ptr to vm_payload with a
+            set prefix_ptr to vm_payload with b
+            set starts to host_starts_with with text_ptr, prefix_ptr
+            set ignored_result to vm_push_bool with starts
         if op equals 30:
             set b to vm_pop
             set a to vm_pop

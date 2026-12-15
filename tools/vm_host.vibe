@@ -159,6 +159,17 @@ define host_num_to_str with n:
     set ignored_result to host_free with places, 152
     give back buf
 
+define host_starts_with with text_ptr, prefix_ptr:
+    set offset to 0
+    set prefix_byte to host_byte with prefix_ptr
+    while prefix_byte not_equals 0:
+        set text_byte to host_byte with text_ptr + offset
+        if text_byte not_equals prefix_byte:
+            give back 0
+        add 1 to offset
+        set prefix_byte to host_byte with prefix_ptr + offset
+    give back 1
+
 define host_str_find with h, sub:
     set ls to host_strlen2 with sub
     if ls less_than 1:
