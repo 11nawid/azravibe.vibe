@@ -7,7 +7,7 @@ note: compiler.vibe — program compiler entry point, written in Azra.
 define shift_code with code, delta:
     for each ins in code:
         set op to key "op" of ins
-        if op equals "jf" or op equals "jmp":
+        if op equals "jf" or op equals "jmp" or op equals "tryon":
             set a to key "arg" of ins
             add delta to a
             set key "arg" of ins to a

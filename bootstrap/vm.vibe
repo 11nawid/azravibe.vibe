@@ -35,6 +35,10 @@ note: current map (shadowing), loads walk the chain, and list or map values
 note: stay shared by reference, matching the old copy semantics for programs.
 
 define vm_fail with st, message:
+    set handlers to key "handlers" of st
+    if length of handlers greater_than 0:
+        set key "pending_error" of st to "" + message
+        give back nothing
     set location to key "location" of st
     if location not_equals nothing:
         set path to key "path" of location
@@ -235,8 +239,44 @@ define execute_at with code, st, start:
     set key "failure" of st to ""
     set key "stack" of st to empty list
     set key "frames" of st to empty list
+    set key "pending_error" of st to nothing
+    set handlers to empty list
+    set key "handlers" of st to handlers
+    set handling_active to false
     set pc to start
     while pc less_than= length of code:
+        if handling_active equals true:
+            set active_frames to key "frames" of st
+            set pending to key "pending_error" of st
+            if pending not_equals nothing:
+                set handler to last item of handlers
+                remove item length of handlers from handlers
+                set frame_depth to key "depth" of handler
+                while length of active_frames greater_than frame_depth:
+                    remove item length of active_frames from active_frames
+                set stack_values to key "stack" of st
+                set stack_depth to key "stack" of handler
+                while length of stack_values greater_than stack_depth:
+                    remove item length of stack_values from stack_values
+                set key "env" of st to key "env" of handler
+                set key "pending_error" of st to nothing
+                push_to with st, pending
+                set pc to key "catch" of handler
+            note: Normal control flow can leave a try through a jump or return.
+            while length of handlers greater_than 0:
+                set handler to last item of handlers
+                set frame_depth to key "depth" of handler
+                set live_depth to length of active_frames
+                if live_depth greater_than frame_depth:
+                    stop loop
+                if live_depth equals frame_depth:
+                    set first_pc to key "first" of handler
+                    set catch_pc to key "catch" of handler
+                    if pc greater_than= first_pc and pc less_than catch_pc:
+                        stop loop
+                remove item length of handlers from handlers
+            if length of handlers equals 0:
+                set handling_active to false
         set ins to item pc of code
         set op to key "op" of ins
 
@@ -400,10 +440,23 @@ define execute_at with code, st, start:
             push_to with st, ordered
             add 1 to pc
             skip next
+        if op equals "tryon":
+            set handler to empty map
+            set key "env" of handler to key "env" of st
+            set key "depth" of handler to length of key "frames" of st
+            set key "stack" of handler to length of key "stack" of st
+            set key "first" of handler to pc + 1
+            set key "catch" of handler to key "arg" of ins
+            add handler to handlers
+            set handling_active to true
+            add 1 to pc
+            skip next
         if op equals "raise":
             set reason to pop_from with st
             set message to "" + reason
             vm_fail with st, message
+            if key "pending_error" of st not_equals nothing:
+                skip next
             stop loop
         if op equals "say":
             set v to pop_from with st
@@ -485,6 +538,8 @@ define execute_at with code, st, start:
                 set param_count to length of params
                 if cnt not_equals param_count:
                     vm_fail with st, "wrong number of arguments for " + name
+                    if key "pending_error" of st not_equals nothing:
+                        skip next
                     stop loop
                 set frames to key "frames" of st
                 set frame to empty map

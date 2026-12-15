@@ -99,13 +99,15 @@ define validate_source_file with source, path:
         if head equals "say":
             if length of words less_than 2:
                 source_fail with path, number, raw, "expected a value after say"
-        if head equals "if" or head equals "otherwise" or head equals "define" or head equals "while" or head equals "repeat" or head equals "for":
+        if head equals "if" or head equals "otherwise" or head equals "define" or head equals "while" or head equals "repeat" or head equals "for" or head equals "try":
             set trimmed_body to trim of body
             set chars to split trimmed_body by ""
             set tail to last item of chars
             if tail not_equals ":":
                 source_fail with path, number, raw, "expected a colon at the end of the block header"
-            if head not_equals "otherwise":
+            if head equals "try" and length of words not_equals 1:
+                source_fail with path, number, raw, "expected try:"
+            if head not_equals "otherwise" and head not_equals "try":
                 if length of words less_than 2:
                     source_fail with path, number, raw, "incomplete block header"
             set pending to number

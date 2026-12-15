@@ -51,6 +51,43 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "try":
+            if length of words not_equals 1:
+                error "expected try:"
+            set try_index to length of code + 1
+            emit_arg with code, "tryon", 0
+            set protected_block to compile_block with lines, i + 1, base_indent + 4, offset + length of code
+            set protected_code to key "code" of protected_block
+            if length of protected_code equals 0:
+                error "try requires an indented body"
+            for each ins in protected_code:
+                add ins to code
+            set catch_line_index to key "next" of protected_block
+            if catch_line_index greater_than count:
+                error "expected if error as NAME: after try"
+            set catch_line to item catch_line_index of lines
+            set catch_words to key "words" of catch_line
+            if key "indent" of catch_line not_equals base_indent or length of catch_words not_equals 4:
+                error "expected if error as NAME: after try"
+            if item 1 of catch_words not_equals "if" or item 2 of catch_words not_equals "error" or item 3 of catch_words not_equals "as":
+                error "expected if error as NAME: after try"
+            emit_arg with code, "jmp", 0
+            set done_index to length of code
+            patch_arg with code, try_index, offset + length of code + 1
+            if catch_line has key "origin":
+                emit_arg with code, "loc", key "origin" of catch_line
+            set error_name to item 4 of catch_words
+            emit_arg with code, "store", error_name
+            set rescued_block to compile_block with lines, catch_line_index + 1, base_indent + 4, offset + length of code
+            set rescued_code to key "code" of rescued_block
+            if length of rescued_code equals 0:
+                error "error handler requires an indented body"
+            for each ins in rescued_code:
+                add ins to code
+            patch_arg with code, done_index, offset + length of code + 1
+            set i to key "next" of rescued_block
+            skip next
+
         if head equals "fail":
             if second_word not_equals "with" or length of words less_than 3:
                 error "expected fail with MESSAGE"
