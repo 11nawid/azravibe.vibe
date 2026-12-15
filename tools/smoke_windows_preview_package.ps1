@@ -79,6 +79,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($values -join '').Trim() -cne '1,2,3') {
             throw "The installed compiler could not use its embedded set module: $values"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'stack operations.vibe'), @('use "std/stack"','set values to empty list','set values to push with values, 42','say pop with values','say size with values'))
+        $stack = & $azra run 'stack operations.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($stack -join ',') -cne '42,0') {
+            throw "The installed compiler could not use its embedded stack module: $stack"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
