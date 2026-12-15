@@ -19,6 +19,22 @@ define source_scan_line with raw:
             skip next
         if ch equals "\"":
             set in_quote to not in_quote
+        if ch equals ":" and in_quote equals false:
+            set n to length of prefix
+            if n greater_than= 4:
+                set first_char to item n - 3 of prefix
+                set second_char to item n - 2 of prefix
+                set third_char to item n - 1 of prefix
+                set fourth_char to item n of prefix
+                if first_char equals "n" and second_char equals "o" and third_char equals "t" and fourth_char equals "e":
+                    set starts_word to true
+                    if n greater_than 4:
+                        set previous to item n - 4 of prefix
+                        set starts_word to previous equals " " or previous equals "," or previous equals "\t"
+                    if starts_word equals true:
+                        repeat 4 times:
+                            remove item length of prefix from prefix
+                        stop loop
         if ch equals "#" and in_quote equals false:
             stop loop
         add ch to prefix
@@ -41,7 +57,7 @@ define validate_source_file with source, path:
             skip next
         note: Only lines with quotes or a comment need the character scanner.
         set body to raw
-        if raw contains "\"" or raw contains "#":
+        if raw contains "\"" or raw contains "#" or raw contains "note:":
             set scan to source_scan_line with raw
             if key "open_quote" of scan equals true:
                 source_fail with path, number, raw, "unterminated string"

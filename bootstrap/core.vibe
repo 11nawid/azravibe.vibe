@@ -101,6 +101,10 @@ define tokenize_line with raw:
             skip next
         if ch equals "#" and in_string equals false:
             stop loop
+        if ch equals ":" and in_string equals false:
+            if current equals "note":
+                set current to ""
+                stop loop
         set is_quote to ch equals "\""
         if is_quote equals true:
             set in_string to not in_string
