@@ -38,7 +38,8 @@ define project_test_source with source:
     set count to 0
     set test_open to false
     set has_body to false
-    for each raw in split source by "\n":
+    set normalized to replace "\r\n" with "\n" in source
+    for each raw in split normalized by "\n":
         set line to trim of raw
         set is_comment_line to line starts with "note:" or line starts with "#"
         if line equals "" or is_comment_line equals true:

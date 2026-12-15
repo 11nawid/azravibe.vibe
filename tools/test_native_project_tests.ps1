@@ -29,6 +29,8 @@ set multiplier to 3
 test "second says \"hi\"":
     assert equals multiplier, 3
 '@
+Fixture 'crlf.vibe' 'use "crlf-helper.vibe"'
+[IO.File]::WriteAllLines((Join-Path $stage 'crlf-helper.vibe'), @('test "arithmetic":', '    assert equals 6 * 7, 42'))
 Fixture 'fail.vibe' @"
 test "named failure":
     assert equals 3, 4
@@ -89,6 +91,9 @@ try {
     $r = Run-Project 'pass.vibe'
     $expected = @('setup marker','RUN first: reads setup','PASS first: reads setup','RUN second says "hi"','PASS second says "hi"','2 passed, 0 failed') -join "`n"
     Require 'tests execute in order after one setup pass' ($r.Exit -eq 0 -and $r.Out.Contains("$expected`n") -and ([regex]::Matches($r.Out, '(?m)^setup marker$').Count -eq 1)) $r
+
+    $r = Run-Project 'crlf.vibe'
+    Require 'Windows CRLF source and imported tests' ($r.Exit -eq 0 -and $r.Out.Contains('PASS arithmetic') -and $r.Out.Contains('1 passed, 0 failed')) $r
 
     $r = Run-Project 'fail.vibe'
     Require 'assertion failure names its test and stops later tests' ($r.Exit -gt 0 -and $r.Out.Contains("RUN named failure`n") -and $r.Combined.Contains('assertion failed:') -and -not $r.Combined.Contains('unexpected continuation') -and -not $r.Out.Contains('PASS named failure')) $r
