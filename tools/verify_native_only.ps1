@@ -41,11 +41,11 @@ try {
     Build-Generation '.\seed.exe' 'gen2.exe'
     $stdlibProbeDir = Join-Path $stage 'isolated-stdlib-probe'
     New-Item -ItemType Directory -Path $stdlibProbeDir | Out-Null
-    [IO.File]::WriteAllLines((Join-Path $stdlibProbeDir 'probe.vibe'), @('use "std/pagination"','use "std/set"','use "std/stack"','use "std/collections"','use "std/string"','define twice with n:','    give back n * 2','set left to 1, 2','set right to 2, 3','set all_values to union with left, right','set first_page to page_of with all_values, 2, 1','say join first_page with ","','set items to empty list','set items to push with items, 42','say pop with items','set values to range with 3','set mapped to map_list with values, twice','say join mapped with ","','say starts_with_text with "hello", ""'))
+    [IO.File]::WriteAllLines((Join-Path $stdlibProbeDir 'probe.vibe'), @('use "std/pagination"','use "std/set"','use "std/stack"','use "std/collections"','use "std/string"','use "std/search"','define twice with n:','    give back n * 2','set left to 1, 2','set right to 2, 3','set all_values to union with left, right','set first_page to page_of with all_values, 2, 1','say join first_page with ","','set items to empty list','set items to push with items, 42','say pop with items','set values to range with 3','set mapped to map_list with values, twice','say join mapped with ","','say starts_with_text with "hello", ""','say highlight with "Hello world", "WORLD"'))
     Push-Location $stdlibProbeDir
     try {
         $result = & (Join-Path $stage 'gen2.exe') run 'probe.vibe'
-        if ($LASTEXITCODE -ne 0 -or ($result -join ';').Trim() -cne '1,2;42;0,2,4;true') {
+        if ($LASTEXITCODE -ne 0 -or ($result -join ';').Trim() -cne '1,2;42;0,2,4;true;true') {
             throw "Rust-free gen2 could not import its bundled standard library: $result"
         }
     } finally { Pop-Location }

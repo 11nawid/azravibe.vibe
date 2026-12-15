@@ -94,6 +94,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($strings -join ',') -cne 'true,..cat') {
             throw "The installed compiler could not use its embedded string helpers: $strings"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'search sample.vibe'), @('use "std/search"','say highlight with "Hello world", "WORLD"'))
+        $search = & $azra run 'search sample.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($search -join '').Trim() -cne 'true') {
+            throw "The installed compiler could not use its embedded search module: $search"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

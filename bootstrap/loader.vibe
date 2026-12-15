@@ -25,6 +25,10 @@ define native_std_source with path:
         set bundled_string to "__AZRA_EMBED_STRING__"
         if bundled_string not_equals "__AZRA_EMBED_STRING__":
             give back bundled_string
+    if path equals "std/search.vibe":
+        set bundled_search to "__AZRA_EMBED_SEARCH__"
+        if bundled_search not_equals "__AZRA_EMBED_SEARCH__":
+            give back bundled_search
     give back ""
 
 define path_is_absolute with path:
