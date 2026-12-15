@@ -35,6 +35,10 @@ $version = Invoke-Smoke $Compiler @('--version')
 Assert-Smoke ($version.Exit -eq 0 -and $version.Text -match '^Azravibe \S+ \(native Windows x64 preview\)$') 'native version'
 $eval = Invoke-Smoke $Compiler @('eval','say "hello from eval"')
 Assert-Smoke ($eval.Exit -eq 0 -and $eval.Text -ceq 'hello from eval') 'quoted eval'
+$evalParts = Invoke-Smoke $Compiler @('eval','say','40','+','2')
+Assert-Smoke ($evalParts.Exit -eq 0 -and $evalParts.Text -ceq '42') 'eval accepts source split over arguments'
+$emptyEval = Invoke-Smoke $Compiler @('eval',' ')
+Assert-Smoke ($emptyEval.Exit -ne 0 -and $emptyEval.Text -like '*usage: azra eval*') 'eval rejects blank source'
 $zeroArgs = Invoke-Smoke $Compiler @('eval', ("define answer:`n    give back 42`nsay answer with"))
 Assert-Smoke ($zeroArgs.Exit -eq 0 -and $zeroArgs.Text -ceq '42') 'zero-argument function'
 $wrongArity = Invoke-Smoke $Compiler @('eval', ("define answer with n:`n    give back n`nsay answer with"))
@@ -55,6 +59,11 @@ $again = Invoke-Smoke $Compiler @('fmt',$file,'--check')
 Assert-Smoke ($again.Exit -eq 0 -and [IO.File]::ReadAllText($file) -ceq $expected) 'formatter is idempotent'
 $run = Invoke-Smoke $Compiler @('run',$file)
 Assert-Smoke ($run.Exit -eq 0 -and ($run.Text -replace '\r\n', $lf) -ceq ('inside'+$lf+'outside')) 'spaced source path and unchanged program output'
+$vmBefore = Invoke-Smoke $Compiler @('run','--vm',$file)
+$vmAfter = Invoke-Smoke $Compiler @('run',$file,'--vm')
+Assert-Smoke ($vmBefore.Exit -eq 0 -and $vmAfter.Exit -eq 0 -and $vmBefore.Text -ceq $run.Text -and $vmAfter.Text -ceq $run.Text) 'legacy run --vm flag works in either order'
+$badRun = Invoke-Smoke $Compiler @('run',$file,'--ticks','2')
+Assert-Smoke ($badRun.Exit -ne 0 -and $badRun.Text -like '*unsupported run option*' -and $badRun.Text -notlike '*inside*') 'unsupported run flags fail before execution'
 $badBuild = Invoke-Smoke $Compiler @('build',$file,'--out')
 Assert-Smoke ($badBuild.Exit -eq 1 -and $badBuild.Text -like '*usage: azra build*') 'incomplete build option rejected'
 $emit = Invoke-Smoke $Compiler @('build',$file,'--out',$out)

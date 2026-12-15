@@ -13,7 +13,7 @@ define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
     say "  azra build FILE [--name NAME] [--out PATH]  build a native Windows executable"
-    say "  azra run FILE                 compile and execute a .vibe program"
+    say "  azra run FILE [--vm]          compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
@@ -259,19 +259,38 @@ define main with argv:
         run_repl with
         give back 0
     if command equals "eval":
-        if count not_equals 2:
-            error "usage: azra eval SOURCE (quote SOURCE as one argument)"
-        set eval_code to compile_program with item 2 of argv
+        set parts to empty list
+        if count greater_than 1:
+            repeat with i from 2 to count:
+                add item i of argv to parts
+        set source to join parts with " "
+        set clean to trim of source
+        if clean equals "":
+            error "usage: azra eval SOURCE (quote strings in SOURCE)"
+        set eval_code to compile_program with source
         set ignored_result to execute with eval_code
         give back 0
-    if command equals "check" or command equals "run":
+    if command equals "check":
         if count not_equals 2:
-            error "usage: azra " + command + " FILE"
+            error "usage: azra check FILE"
         set path to item 2 of argv
-        if command equals "check":
-            cli_check with path
-        otherwise:
-            cli_run with path
+        cli_check with path
+        give back 0
+    if command equals "run":
+        set path to ""
+        if count greater_than 1:
+            repeat with i from 2 to count:
+                set arg to item i of argv
+                if arg equals "--vm":
+                    skip next
+                if arg starts with "--":
+                    error "unsupported run option: " + arg
+                if path not_equals "":
+                    error "unexpected run argument: " + arg
+                set path to arg
+        if path equals "":
+            error "usage: azra run FILE [--vm]"
+        cli_run with path
         give back 0
     if command equals "build":
         set ignored_result to cli_build_args with argv
