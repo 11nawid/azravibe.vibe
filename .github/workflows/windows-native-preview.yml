@@ -37,8 +37,44 @@ jobs:
           .\install\package-native-preview.ps1 -Compiler target/azra_preview_verified.exe -OutputZip target/azravibe-windows-x64-native-preview.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: azravibe-windows-x64-native-preview
+          name: azravibe-windows-x64-native-candidate
+          retention-days: 1
           path: |
             target/azravibe-windows-x64-native-preview.zip
             target/azravibe-windows-x64-native-preview.zip.sha256
+          if-no-files-found: error
+
+  fresh-install:
+    needs: verify-and-package
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: azravibe-windows-x64-native-candidate
+          path: preview
+      - name: Remove preinstalled Rust from this disposable GitHub runner
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'This step is for disposable GitHub-hosted runners only.'
+          }
+          $rustup = Get-Command rustup.exe -ErrorAction SilentlyContinue
+          if ($rustup) {
+            & $rustup.Source self uninstall -y
+            if ($LASTEXITCODE -ne 0) { throw 'Could not remove the preinstalled Rust toolchain.' }
+          }
+          for ($i = 0; $i -lt 20 -and (Get-Command rustup.exe,rustc.exe,cargo.exe -ErrorAction SilentlyContinue); $i++) {
+            Start-Sleep -Seconds 1
+          }
+          .\tools\smoke_windows_preview_package.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -RequireRustAbsent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azravibe-windows-x64-native-preview
+          path: |
+            preview/azravibe-windows-x64-native-preview.zip
+            preview/azravibe-windows-x64-native-preview.zip.sha256
           if-no-files-found: error

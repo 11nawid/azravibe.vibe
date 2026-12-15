@@ -1,0 +1,57 @@
+param(
+    [Parameter(Mandatory)][string]$Package,
+    [switch]$RequireRustAbsent
+)
+$ErrorActionPreference = 'Stop'
+$packagePath = (Resolve-Path -LiteralPath $Package).Path
+$previousPath = $env:PATH
+
+if ($RequireRustAbsent) {
+    if (Get-Command rustup.exe,rustc.exe,cargo.exe -ErrorAction SilentlyContinue) {
+        throw 'Rust tools are still available before PATH isolation.'
+    }
+    $rustHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+    if (Get-ChildItem -LiteralPath (Join-Path $rustHome 'toolchains') -Directory -ErrorAction SilentlyContinue) {
+        throw 'The standard Rust installation directory still contains a toolchain.'
+    }
+}
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('Azravibe fresh install ' + [guid]::NewGuid().ToString('N'))
+$bin = Join-Path $root 'bin'
+$sample = Join-Path $root 'sample project'
+New-Item -ItemType Directory -Path $sample | Out-Null
+try {
+    $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+    $installer = Join-Path (Split-Path -Parent $PSScriptRoot) 'install/install-native-preview.ps1'
+    & $installer -Package $packagePath -InstallDir $bin
+    $azra = Join-Path $bin 'azra.exe'
+    $version = & $azra --version
+    if ($LASTEXITCODE -ne 0 -or ($version -join '') -notmatch '^Azravibe \S+ \(native Windows x64 preview\)$') {
+        throw "Unexpected compiler version: $version"
+    }
+
+    Push-Location $sample
+    try {
+        [IO.File]::WriteAllLines((Join-Path $sample 'hello world.vibe'), @('say "Hello from Azravibe"'))
+        [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('test "arithmetic":','    assert equals 6 * 7, 42'))
+        $result = & $azra test 'sample test.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch '1 passed, 0 failed') {
+            throw "The installed compiler could not run a project test: $result"
+        }
+        $result = & $azra run 'hello world.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe') {
+            throw "The installed compiler could not run the example: $result"
+        }
+        & $azra build 'hello world.vibe' --out 'hello world.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not build the example.' }
+        $result = & '.\hello world.exe'
+        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe') {
+            throw "The standalone example failed: $result"
+        }
+    } finally {
+        Pop-Location
+    }
+    Write-Output "Fresh preview install, project test, run, and standalone build passed: $version"
+} finally {
+    $env:PATH = $previousPath
+}

@@ -37,8 +37,11 @@ toolchain, plus verification of the normal installation and update workflows.
 Maintainers can manually run the **Windows native preview** workflow in GitHub
 Actions once it is available in the repository. It uses Rust to build the
 reference tool and the first native seed on the runner. It then verifies
-two matching generations rebuilt without Rust on PATH, reruns preview checks on
-the final generation, and uploads only that compiler's ZIP and SHA-256 file.
+two matching generations rebuilt without Rust on PATH and reruns preview checks
+on the final generation. A separate fresh Windows runner removes its
+preinstalled Rust toolchain and installs the candidate ZIP into a clean
+directory. It must run a project test, run a sample, and build and launch a
+standalone executable before the workflow uploads the preview ZIP and checksum.
 Download and extract the workflow artifact wrapper to get both files, then pass
 the inner ZIP to the local preview installer above. This does not publish a
 GitHub release or switch the normal installer.
