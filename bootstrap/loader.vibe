@@ -37,6 +37,14 @@ define native_std_source with path:
         set bundled_validate to "__AZRA_EMBED_VALIDATE__"
         if bundled_validate not_equals "__AZRA_EMBED_VALIDATE__":
             give back bundled_validate
+    if path equals "std/template.vibe":
+        set bundled_template to "__AZRA_EMBED_TEMPLATE__"
+        if bundled_template not_equals "__AZRA_EMBED_TEMPLATE__":
+            give back bundled_template
+    if path equals "std/i18n.vibe":
+        set bundled_i18n to "__AZRA_EMBED_I18N__"
+        if bundled_i18n not_equals "__AZRA_EMBED_I18N__":
+            give back bundled_i18n
     give back ""
 
 define path_is_absolute with path:

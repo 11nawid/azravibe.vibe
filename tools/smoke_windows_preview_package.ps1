@@ -109,6 +109,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($validation -join '').Trim() -cne 'validation failed for email') {
             throw "The installed compiler could not catch an embedded validation failure: $validation"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'localized template.vibe'), @('use "std/template"','use "std/i18n"','set row to empty map','set key "name" of row to "Nawid"','set catalog to empty map','set catalog to add_translation with catalog, "en", "label", "Hi \{\{name\}\}"','set template_text to translate with catalog, "en", "label", "fallback"','say render with template_text, row'))
+        $localized = & $azra run 'localized template.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($localized -join '').Trim() -cne 'Hi Nawid') {
+            throw "The installed compiler could not localize a bundled template: $localized"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

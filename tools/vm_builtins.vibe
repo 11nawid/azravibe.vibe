@@ -404,8 +404,19 @@ define vm_replace with args, n:
     give back vm_str with out
 
 define vm_join with args, n:
+    if n not_equals 2:
+        set ignored_result to host_say with "join requires a list and a string separator"
+        give back host_exit with 1
     set v to host_peek with args
     set d to host_peek with args + 8
+    set list_tag to vm_tag with v
+    set separator_tag to vm_tag with d
+    if list_tag not_equals 3:
+        set ignored_result to host_say with "join requires a list"
+        give back host_exit with 1
+    if separator_tag not_equals 1:
+        set ignored_result to host_say with "join requires a string separator"
+        give back host_exit with 1
     set lp to vm_payload with v
     set sep to vm_payload with d
     set cnt to vm_list_count with lp
