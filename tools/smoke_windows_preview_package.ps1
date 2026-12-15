@@ -114,6 +114,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($localized -join '').Trim() -cne 'Hi Nawid') {
             throw "The installed compiler could not localize a bundled template: $localized"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'priority queue.vibe'), @('use "std/priority"','set jobs to empty list','set jobs to enqueue with jobs, "later", 1','set jobs to enqueue with jobs, "now", 2','say dequeue with jobs','say dequeue with jobs','say dequeue with jobs'))
+        $priority = & $azra run 'priority queue.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($priority -join ',') -cne 'now,later,null') {
+            throw "The installed compiler could not use its bundled priority queue: $priority"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

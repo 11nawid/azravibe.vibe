@@ -45,6 +45,10 @@ define native_std_source with path:
         set bundled_i18n to "__AZRA_EMBED_I18N__"
         if bundled_i18n not_equals "__AZRA_EMBED_I18N__":
             give back bundled_i18n
+    if path equals "std/priority.vibe":
+        set bundled_priority to "__AZRA_EMBED_PRIORITY__"
+        if bundled_priority not_equals "__AZRA_EMBED_PRIORITY__":
+            give back bundled_priority
     give back ""
 
 define path_is_absolute with path:
