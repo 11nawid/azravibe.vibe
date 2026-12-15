@@ -358,6 +358,12 @@ define execute_at with code, st, start:
             reverse collection
             add 1 to pc
             skip next
+        if op equals "removekey":
+            set target_key to pop_from with st
+            set target_map to pop_from with st
+            remove key target_key from target_map
+            add 1 to pc
+            skip next
         if op equals "removeitem":
             set idx to pop_from with st
             set lst to pop_from with st

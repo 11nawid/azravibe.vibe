@@ -108,6 +108,8 @@ define cli_build with path, out:
     set code to compile_source_file with source, path
     for each ins in code:
         set opcode to key "op" of ins
+        if opcode equals "removekey":
+            error "remove key is supported by azra run, not by standalone Windows builds"
         if opcode equals "clear" or opcode equals "reverse" or opcode equals "sort":
             error opcode + " is supported by azra run, not by standalone Windows builds"
     set pe to build_bytecode_exe with code

@@ -320,6 +320,37 @@ define vm_contains_value with haystack, needle:
     set ignored_result to host_exit with 1
     give back 0
 
+define vm_remove_map_key with target_map, target_key:
+    set map_type to vm_tag with target_map
+    set key_type to vm_tag with target_key
+    if map_type not_equals 4:
+        set ignored_result to host_say with "remove key requires a map"
+        give back host_exit with 1
+    if key_type not_equals 1:
+        set ignored_result to host_say with "remove key requires a string key"
+        give back host_exit with 1
+    set map_ptr to vm_payload with target_map
+    set needle_ptr to vm_payload with target_key
+    set count to vm_list_count with map_ptr
+    set index to 0
+    while index less_than count:
+        set slot to map_ptr + 16 + index * 16
+        set key_ptr to host_peek with slot
+        set different to host_str_eq with key_ptr, needle_ptr
+        if different equals 0:
+            set remaining to count - 1
+            while index less_than remaining:
+                set slot to map_ptr + 16 + index * 16
+                set next_key to host_peek with slot + 16
+                set next_value to host_peek with slot + 24
+                set ignored_result to host_poke with slot, next_key
+                set ignored_result to host_poke with slot + 8, next_value
+                add 1 to index
+            set ignored_result to host_poke with map_ptr, remaining
+            give back 0
+        add 1 to index
+    give back 0
+
 define vm_sort_list with collection:
     set tag to vm_tag with collection
     if tag not_equals 3:
@@ -795,6 +826,10 @@ define vm_execute:
         if op equals 38:
             set collection to vm_pop
             set ignored_result to vm_sort_list with collection
+        if op equals 39:
+            set target_key to vm_pop
+            set target_map to vm_pop
+            set ignored_result to vm_remove_map_key with target_map, target_key
         add 1 to vm_pc
 
 define vm_boot:

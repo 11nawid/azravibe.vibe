@@ -36,6 +36,8 @@ Fixture 'invalid_sort.vibe' @('set bag to 1, "two"','sort bag')
 Fixture 'callback_collections.vibe' @('use "std/collections"','define doubled with value:','    give back value * 2','define positive with value:','    give back value greater_than 0','define sum_two with a, b:','    give back a + b','set values to -2, 0, 1, 3','set doubled_values to map_list with values, doubled','set positive_values to filter_list with doubled_values, positive','set total to reduce_list with positive_values, 0, sum_two','say join positive_values with ","','say total')
 Fixture 'callback_wrong_arity.vibe' @('define twice with n:', '    give back n * 2','set handler to twice','say handler with 21','say handler with')
 Fixture 'noncallable_map.vibe' @('define twice with n:', '    give back n * 2','set handler to twice','set ordinary_map to empty map','set key "__azra_callback" of ordinary_map to "twice"','say ordinary_map with 21')
+Fixture 'remove_map_key.vibe' @('set fields to empty map','set key "first" of fields to 1','set key "middle" of fields to 2','set key "last" of fields to 3','set linked to fields','set target_key to "middle"','remove key target_key from linked','remove key "missing" from fields','set field_keys to keys of fields','say join field_keys with ","','say fields has key "middle"','set key "after" of linked to 4','set field_keys to keys of fields','say join field_keys with ","','say key "last" of linked')
+Fixture 'invalid_remove_map_key.vibe' @('set fields to empty map','remove key 3 from fields')
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -84,7 +86,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('clear_collections',("1 3`n1 5")),@('embedded_stack',("42`n42`n0`nnull`n0")),@('reverse_lists',("3,2,1`n4,1,2,3`n0`n9")),@('ordered_strings',("true`ntrue`ntrue`nfalse`ntrue`ntrue`nfalse")),@('native_sort',("-2,-2,0,1,4,8,9`n|Apple|a|app|apple|z`n0`n5")),@('larger_sort','257 0'),@('callback_collections',("2,6`n8")),@('remove_map_key',("first,last`nfalse`nfirst,last,after`n3")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)
@@ -124,6 +126,11 @@ try {
     Result 'callback call reports wrong arity with source line' ($badCallback.Exit -gt 0 -and $badCallback.Text -like '*42*' -and $badCallback.Text -like '*callback_wrong_arity.vibe:5: runtime error: wrong number of arguments for twice*') "$($badCallback.Exit) ($($badCallback.Text))"
     $notCallback = Run-Case $Native @('run','noncallable_map.vibe')
     Result 'ordinary maps are not callable' ($notCallback.Exit -gt 0 -and $notCallback.Text -like '*runtime error*' -and $notCallback.Text -notmatch '(?m)^42$') "$($notCallback.Exit) ($($notCallback.Text))"
+    $badKeyRef = Run-Case $Reference @('run','invalid_remove_map_key.vibe')
+    $badKeyNative = Run-Case $Native @('run','invalid_remove_map_key.vibe')
+    Result 'remove key rejects a non-string key without crashing' ($badKeyRef.Exit -gt 0 -and $badKeyNative.Exit -gt 0 -and $badKeyNative.Text -like '*remove key requires a string key*') "Rust=$($badKeyRef.Exit); native=$($badKeyNative.Exit) ($($badKeyNative.Text))"
+    $badKeyBuild = Run-Case $Native @('build','remove_map_key.vibe','--out','remove-key-output.exe')
+    Result 'standalone build rejects remove key rather than dropping it' ($badKeyBuild.Exit -gt 0 -and $badKeyBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'remove-key-output.exe')) "$($badKeyBuild.Exit) ($($badKeyBuild.Text))"
     foreach ($file in @('missing.vibe','invalid.vibe')) {
         foreach ($verb in @('check','run')) {
             $a = Run-Case $Reference @($verb,$file)

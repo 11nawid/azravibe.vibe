@@ -78,6 +78,18 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
+        if head equals "remove" and second_word equals "key":
+            set from_at to find_word with words, "from"
+            if from_at less_than 4 or from_at greater_than= length of words:
+                error "expected remove key KEY from MAP"
+            set key_node to parse_expr with words, 3
+            set map_node to parse_expr with words, from_at + 1
+            emit_node with code, key "node" of map_node
+            emit_node with code, key "node" of key_node
+            emit_op with code, "removekey"
+            add 1 to i
+            skip next
+
         if head equals "remove":
             set item_at to find_word with words, "item"
             set from_at to find_word with words, "from"
