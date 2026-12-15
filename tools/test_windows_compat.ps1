@@ -23,6 +23,7 @@ Fixture 'note_comments.vibe' @('say 41 note: 999','say "literal note: text" note
 Fixture 'embedded_pagination.vibe' @('use "std/pagination"','set values to 10, 20, 30, 40','set pages to page_count with values, 2','set second to page_of with values, 2, 2','say pages, item 1 of second, item 2 of second')
 Fixture 'list_contains.vibe' @('set values to 1, "tea", false','say values contains 1','say values contains true','say values contains "tea"','say values contains "1"','say values contains 4 equals false','say "tea" contains ""')
 Fixture 'invalid_contains.vibe' 'say 4 contains "x"'
+Fixture 'embedded_set.vibe' @('use "std/set"','set left to 1, 1, 2, 3','set right to 2, 4','set all_values to union with left, right','set common to intersection with left, right','set changes to symmetric_difference with left, right','say join all_values with ","','say join common with ","','say join changes with ","')
 Fixture 'signed.vibe' 'say -7 modulo 3'
 Fixture 'helper.vibe' @('define double with n:', '    give back n * 2')
 Fixture 'module.vibe' @('use "helper.vibe"','set answer to double with 21','say answer')
@@ -71,7 +72,7 @@ function Result($label, $pass, $detail) {
 }
 Push-Location $stage
 try {
-    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
+    foreach ($case in @(@('hello','hello'),@('control','12'),@('signed','2'),@('hash_comments',("42`nliteral # sign`n17`n2")),@('note_comments',("41`nliteral note: text`n3")),@('list_contains',("true`nfalse`ntrue`nfalse`ntrue`ntrue")),@('embedded_pagination','2 30 40'),@('embedded_set',("1,2,3,4`n2`n1,3,4")),@('module','42'),@('io','payload'),@('assignment','7 9'),@('functions','42'),@('remove','2 last'),@('json_scalar','3'),@('unicode_output',("caf$([char]0xE9)")),@('json_list','3 4'),@('json_map','tea'),@('json_nested','3 tea'),@('unicode_length','4'))) {
         $file = $case[0] + '.vibe'
         $a = Run-Case $Reference @('check',$file)
         $b = Run-Case $Native @('check',$file)

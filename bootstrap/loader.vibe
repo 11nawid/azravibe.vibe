@@ -9,6 +9,10 @@ define native_std_source with path:
         set bundled_pagination to "__AZRA_EMBED_PAGINATION__"
         if bundled_pagination not_equals "__AZRA_EMBED_PAGINATION__":
             give back bundled_pagination
+    if path equals "std/set.vibe":
+        set bundled_set to "__AZRA_EMBED_SET__"
+        if bundled_set not_equals "__AZRA_EMBED_SET__":
+            give back bundled_set
     give back ""
 
 define path_is_absolute with path:

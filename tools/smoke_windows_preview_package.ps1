@@ -74,6 +74,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($pages -join '').Trim() -cne '3 4') {
             throw "The installed compiler could not use its embedded standard library: $pages"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'set operations.vibe'), @('use "std/set"','set left to 1, 1, 2','set right to 2, 3','set all_values to union with left, right','say join all_values with ","'))
+        $values = & $azra run 'set operations.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($values -join '').Trim() -cne '1,2,3') {
+            throw "The installed compiler could not use its embedded set module: $values"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

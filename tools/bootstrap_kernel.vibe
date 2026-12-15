@@ -30,6 +30,18 @@ define source_without_uses with path:
     add "" to parts
     give back join parts with "\n"
 
+define embed_native_std with text, name, marker:
+    set module_path to "std/" + name + ".vibe"
+    if file exists module_path:
+        set module_source to read file module_path
+        set module_source to replace "\r\n" with "\n" in module_source
+        set module_literal to to json module_source
+        set assignment to "set bundled_" + name + " to "
+        set slot to assignment + "\"" + marker + "\""
+        set filled to assignment + module_literal
+        give back replace slot with filled in text
+    error "missing native standard-library source: " + module_path
+
 define make_vm_prefix with code_rva, str_rva, param_rva, id_rva, clen, arena_shift:
     set p to "set CODE_RVA to " + code_rva + "\n"
     set p to p + "set CODE_LEN to " + clen + "\n"
@@ -167,17 +179,9 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/project_init.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_packages.vibe"
     set cli_source to cli_source + source_without_uses with "tools/repl.vibe"
-    note: Embed only audited modules. Pagination is ASCII and has no imports.
-    set module_path to "std/pagination.vibe"
-    if file exists module_path:
-        set module_source to read file module_path
-        set module_source to replace "\r\n" with "\n" in module_source
-        set module_literal to to json module_source
-        set slot to "set bundled_pagination to \"__AZRA_EMBED_PAGINATION__\""
-        set filled to "set bundled_pagination to " + module_literal
-        set cli_source to replace slot with filled in cli_source
-    otherwise:
-        error "missing native standard-library source: " + module_path
+    note: Embed only audited modules. These sources are ASCII and have no imports.
+    set cli_source to embed_native_std with cli_source, "pagination", "__AZRA_EMBED_PAGINATION__"
+    set cli_source to embed_native_std with cli_source, "set", "__AZRA_EMBED_SET__"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
     set cli_code to compile_source with cli_source
