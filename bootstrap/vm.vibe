@@ -267,6 +267,16 @@ define execute_at with code, st, start:
                 set funcs to key "funcs" of st
                 if funcs has key name:
                     set fn to key name of funcs
+                    set params to key "params" of fn
+                    if length of params greater_than 0:
+                        set reference to key "reference" of fn
+                        if reference equals nothing:
+                            set reference to empty map
+                            set key "__azra_callback" of reference to name
+                            set key "reference" of fn to reference
+                        push_to with st, reference
+                        add 1 to pc
+                        skip next
                     set frames to key "frames" of st
                     set frame to empty map
                     set key "env" of frame to envmap
@@ -434,6 +444,23 @@ define execute_at with code, st, start:
                 add v to ordered
             set funcs to key "funcs" of st
             set known to funcs has key name
+            if known equals false:
+                set call_env to key "env" of st
+                while call_env not_equals nothing:
+                    if call_env has key name:
+                        set reference to key name of call_env
+                        note: Resolve against registered references, never addresses from user values.
+                        set function_names to keys of funcs
+                        for each called_name in function_names:
+                            set candidate to key called_name of funcs
+                            set expected_ref to key "reference" of candidate
+                            if expected_ref not_equals nothing and expected_ref equals reference:
+                                set name to called_name
+                                set known to true
+                                stop loop
+                        list_free with function_names
+                        stop loop
+                    set call_env to key "__parent" of call_env
             if known equals true:
                 set fn to key name of funcs
                 set params to key "params" of fn
