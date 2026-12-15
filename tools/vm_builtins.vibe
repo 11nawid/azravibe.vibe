@@ -17,6 +17,7 @@ set h_to_json to 0
 set h_parse_json to 0
 set h_read_file to 0
 set h_file_exists to 0
+set h_create_new_text to 0
 set h_keys to 0
 set h_min to 0
 set h_max to 0
@@ -51,6 +52,7 @@ define vm_init_names:
     set h_parse_json to host_lit with "parse json"
     set h_read_file to host_lit with "read file"
     set h_file_exists to host_lit with "file exists"
+    set h_create_new_text to host_lit with "create_new_text_file"
     set h_keys to host_lit with "keys of"
     set h_min to host_lit with "min"
     set h_max to host_lit with "max"

@@ -92,6 +92,21 @@ define vm_call_builtin with h, n:
         set s to vm_payload with v
         set e to host_file_exists with s
         give back vm_bool with e
+    if h equals h_create_new_text:
+        if n not_equals 2:
+            give back vm_bool with 0
+        set pathv to host_peek with ARG_BASE
+        set textv to host_peek with ARG_BASE + 8
+        set path_type to vm_tag with pathv
+        set text_type to vm_tag with textv
+        if path_type not_equals 1:
+            give back vm_bool with 0
+        if text_type not_equals 1:
+            give back vm_bool with 0
+        set pathh to vm_payload with pathv
+        set source_ptr to vm_payload with textv
+        set created to host_create_new_text with pathh, source_ptr
+        give back vm_bool with created
     if h equals h_keys:
         set v to host_peek with ARG_BASE
         set m to vm_payload with v

@@ -1,0 +1,30 @@
+note: Native project initializer. Paths are fixed to the current directory.
+
+define init_project with name:
+    if length of name less_than 1 or length of name greater_than 64:
+        error "project name must contain 1 to 64 letters, digits, hyphens, or underscores"
+    set alnum to "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    set chars to split name by ""
+    set first to item 1 of chars
+    set first_ok to alnum contains first
+    if first_ok equals false:
+        error "project name must start with a letter or digit"
+    set allowed to alnum + "-_"
+    for each ch in chars:
+        if allowed contains ch:
+            skip next
+        error "project name may contain only letters, digits, hyphens, or underscores"
+
+    if file exists "azra.toml":
+        error "azra.toml already exists; nothing was overwritten"
+    set main_exists to file exists "main.vibe"
+    if main_exists equals false:
+        set created_main to create_new_text_file with "main.vibe", "say \"Hello from Azravibe!\"\n"
+        if created_main equals false:
+            error "could not create main.vibe; nothing was overwritten"
+    set manifest to "[package]\nname = \"" + name + "\"\nversion = \"0.1.0\"\ndescription = \"\"\nentry = \"main.vibe\"\n"
+    set created_manifest to create_new_text_file with "azra.toml", manifest
+    if created_manifest equals false:
+        error "could not create azra.toml; existing files were not overwritten"
+    say "initialized Azravibe project:", name
+    give back 0

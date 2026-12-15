@@ -199,6 +199,22 @@ define host_write_buffer with pathh, buf, n:
     set ignored_result to CloseHandle with handle
     give back wrote
 
+define host_create_new_text with pathh, source_ptr:
+    note: CREATE_NEW makes this a single no-overwrite operation on Windows.
+    set handle to CreateFileA with pathh, 1073741824, 1, 0, 1, 128, 0
+    if handle equals -1:
+        give back 0
+    set count to host_strlen2 with source_ptr
+    set ignored_result to host_poke with SCRATCH, 0
+    set wrote to WriteFile with handle, source_ptr, count, SCRATCH, 0
+    set bytes_written to host_peek with SCRATCH
+    set ignored_result to CloseHandle with handle
+    if wrote equals 0:
+        give back 0
+    if bytes_written not_equals count:
+        give back 0
+    give back 1
+
 define host_read_bytes with pathh:
     set handle to CreateFileA with pathh, 2147483648, 1, 0, 3, 128, 0
     if handle equals -1:

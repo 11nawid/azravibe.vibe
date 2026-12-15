@@ -5,6 +5,7 @@ use "../bootstrap/codegen.vibe"
 use "../bootstrap/vm.vibe"
 use "fmt.vibe"
 use "project_tests.vibe"
+use "project_init.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
@@ -15,6 +16,8 @@ define print_help:
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
     say "  azra test [FILE]              run project tests or the bootstrap fixtures"
+    say "  azra init [NAME]              create a new project in this directory"
+    say "  azra pkg init [NAME]          alias for azra init"
     say "  azra bootstrap                rebuild the compiler from the source tree"
 
 define print_version:
@@ -111,6 +114,22 @@ define main with argv:
             set ignored_result to run_project_tests with test_path, test_src
             give back 0
         error "usage: azra test [FILE]"
+    if command equals "init" or command equals "pkg":
+        set name_index to 2
+        if command equals "pkg":
+            if count less_than 2:
+                error "usage: azra pkg init [NAME]"
+            set subcommand to item 2 of argv
+            if subcommand not_equals "init":
+                error "the native preview supports only azra pkg init"
+            set name_index to 3
+        if count greater_than name_index:
+            error "usage: azra init [NAME] or azra pkg init [NAME]"
+        set new_name to "my-azra-project"
+        if count equals name_index:
+            set new_name to item name_index of argv
+        set ignored_result to init_project with new_name
+        give back 0
     if command equals "fmt":
         set ignored_result to cli_format with argv
         give back 0

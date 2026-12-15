@@ -32,20 +32,23 @@ try {
 
     Push-Location $sample
     try {
-        [IO.File]::WriteAllLines((Join-Path $sample 'hello world.vibe'), @('say "Hello from Azravibe"'))
+        & $azra init fresh-preview
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'azra.toml' -PathType Leaf)) {
+            throw 'The installed compiler could not initialize a project.'
+        }
         [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('test "arithmetic":','    assert equals 6 * 7, 42'))
         $result = & $azra test 'sample test.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch '1 passed, 0 failed') {
             throw "The installed compiler could not run a project test: $result"
         }
-        $result = & $azra run 'hello world.vibe'
-        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe') {
+        $result = & $azra run 'main.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
         }
-        & $azra build 'hello world.vibe' --out 'hello world.exe'
+        & $azra build 'main.vibe' --out 'hello world.exe'
         if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not build the example.' }
         $result = & '.\hello world.exe'
-        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe') {
+        if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The standalone example failed: $result"
         }
     } finally {
