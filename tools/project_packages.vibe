@@ -86,6 +86,42 @@ define pkg_write_dependency with alias, raw_value:
         write result to file "azra.toml"
     give back 0
 
+define pkg_remove with alias:
+    set ignored_result to pkg_check_alias with alias
+    set original to cli_read_source with "azra.toml"
+    set project to lp_manifest with original
+    set deps to key "dependencies" of project
+    if deps has key alias:
+        set output to empty list
+        set eol to "\n"
+        if original contains "\r\n":
+            set eol to "\r\n"
+        set normalized to replace "\r\n" with "\n" in original
+        set section to ""
+        set removed to false
+        for each raw_line in split normalized by "\n":
+            set line to trim of raw_line
+            if line starts with "[":
+                set header_parts to split line by "#"
+                set section to trim of item 1 of header_parts
+            otherwise:
+                if section equals "[dependencies]" and line not_equals "":
+                    set is_comment to line starts with "#"
+                    if is_comment equals false:
+                        set field to lp_line_value with line
+                        if key "key" of field equals alias:
+                            set removed to true
+                            skip next
+            add raw_line to output
+        if removed equals false:
+            error "could not find dependency line: " + alias
+        set result to join output with eol
+        write result to file "azra.toml"
+        say "removed dependency:", alias
+        give back 0
+    say "no such dependency:", alias
+    give back 0
+
 define pkg_status_local with do_lock, update_versions:
     set project to lp_read with "azra.toml"
     set deps to key "dependencies" of project

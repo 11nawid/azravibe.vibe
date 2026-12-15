@@ -89,6 +89,12 @@ try {
     Need ($r.Exit -ne 0 -and $r.Text.Contains('no matching offline package: missing') -and [IO.File]::ReadAllText((Join-Path $exact 'azra.lock')) -ceq $previous) 'failed resolution leaves the existing lockfile intact' $r
     $r = Invoke-Azra $app @('pkg','add','wrong@1.02.0')
     Need ($r.Exit -ne 0 -and $r.Text.Contains('invalid registry version')) 'reject malformed stable versions' $r
+    $lockBeforeRemoval = [IO.File]::ReadAllText($lockFile)
+    $r = Invoke-Azra $app @('pkg','remove','arithmetic')
+    $manifestAfterRemoval = [IO.File]::ReadAllText((Join-Path $app 'azra.toml'))
+    Need ($r.Exit -eq 0 -and -not $manifestAfterRemoval.Contains('arithmetic =') -and [IO.File]::ReadAllText($lockFile) -ceq $lockBeforeRemoval) 'remove the registry requirement without rewriting the lock prematurely' $r
+    $r = Invoke-Azra $app @('pkg','install')
+    Need ($r.Exit -eq 0 -and -not [IO.File]::ReadAllText($lockFile).Contains('name = "arithmetic"') -and (Test-Path -LiteralPath (Join-Path $registry 'arithmetic/1.10.0/lib/math.vibe'))) 'refresh the lock and retain the immutable snapshot' $r
 } finally {
     $env:PATH = $priorPath
     $env:AZRA_REGISTRY = $priorRegistry

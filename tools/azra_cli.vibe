@@ -23,6 +23,7 @@ define print_help:
     say "  azra pkg init [NAME]          alias for azra init"
     say "  azra pkg add NAME[@VERSION]   select an offline registry requirement"
     say "  azra pkg add NAME --path DIR  link a local package"
+    say "  azra pkg remove NAME         remove a dependency"
     say "  azra pkg install [--update]   lock offline packages"
     say "  azra pkg publish DIR          publish to the offline registry"
     say "  azra pkg list                 list offline registry versions"
@@ -131,7 +132,7 @@ define main with argv:
         set name_index to 2
         if command equals "pkg":
             if count less_than 2:
-                error "usage: azra pkg init|add|install|tree"
+                error "usage: azra pkg init|add|remove|install|tree"
             set subcommand to item 2 of argv
             if subcommand equals "add":
                 if count equals 3:
@@ -142,6 +143,11 @@ define main with argv:
                         set ignored_result to pkg_add_local with item 3 of argv, item 5 of argv
                         give back 0
                 error "usage: azra pkg add NAME[@VERSION] or azra pkg add NAME --path DIR"
+            if subcommand equals "remove":
+                if count not_equals 3:
+                    error "usage: azra pkg remove NAME"
+                set ignored_result to pkg_remove with item 3 of argv
+                give back 0
             if subcommand equals "install":
                 set update_versions to false
                 if count equals 3:
@@ -168,7 +174,7 @@ define main with argv:
                 set ignored_result to pkg_registry_list with
                 give back 0
             if subcommand not_equals "init":
-                error "usage: azra pkg init|add|install|tree|publish|list"
+                error "usage: azra pkg init|add|remove|install|tree|publish|list"
             set name_index to 3
         if count greater_than name_index:
             error "usage: azra init [NAME] or azra pkg init [NAME]"

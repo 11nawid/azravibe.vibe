@@ -63,6 +63,18 @@ try {
     [IO.File]::WriteAllText((Join-Path $app 'azra.toml'), $manifest.Replace('math = { path = "../Math library" }', 'math = "*"'))
     $r = Run-Local @('pkg','install')
     Need ($r.Exit -ne 0 -and $r.Text -like '*no matching offline package*' -and $lock -ceq [IO.File]::ReadAllText($lockPath)) 'reject unpublished registry dependency without replacing the valid lockfile' $r.Text
+    [IO.File]::WriteAllText((Join-Path $app 'azra.toml'), $manifest)
+    $r = Run-Local @('pkg','remove','absent')
+    Need ($r.Exit -eq 0 -and $r.Text -like '*no such dependency*' -and $manifest -ceq [IO.File]::ReadAllText((Join-Path $app 'azra.toml'))) 'an absent dependency is a no-op' $r.Text
+    $r = Run-Local @('pkg','remove','math')
+    $expected = $manifest -replace '(?m)^math = [^\r\n]*(\r?\n|$)', ''
+    Need ($r.Exit -eq 0 -and $expected -ceq [IO.File]::ReadAllText((Join-Path $app 'azra.toml'))) 'remove only the requested dependency line' ("expected: " + (ConvertTo-Json -Compress $expected) + " actual: " + (ConvertTo-Json -Compress ([IO.File]::ReadAllText((Join-Path $app 'azra.toml')))))
+    $r = Run-Local @('check','src/app.vibe')
+    Need ($r.Exit -ne 0 -and $r.Text -like '*module not found*') 'a removed alias no longer imports even before reinstall' $r.Text
+    $r = Run-Local @('pkg','install')
+    Need ($r.Exit -eq 0 -and -not [IO.File]::ReadAllText($lockPath).Contains('name = "math"')) 'install refreshes the lock after removal' $r.Text
+    Need (Test-Path -LiteralPath (Join-Path $lib 'library.vibe')) 'remove does not delete the linked package'
+
 } finally {
     $env:PATH = $oldPath
     $env:AZRA_REGISTRY = $oldRegistry

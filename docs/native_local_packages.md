@@ -28,3 +28,7 @@ and the lockfile is a record, not a content pin. For versioned snapshots, see th
 The preview does not fetch remote packages or write a transitive lockfile. Re-run
 `pkg install` after moving or updating a package. Use the Rust package manager
 for features outside this preview.
+
+To remove a direct dependency, use `azra pkg remove maths`, then run
+`azra pkg install` to refresh the lockfile. Removal only changes the
+project manifest; it does not delete a linked library or a registry snapshot.
