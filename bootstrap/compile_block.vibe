@@ -69,7 +69,7 @@ define compile_block with lines, start, base_indent, offset:
             add 1 to i
             skip next
 
-        if head equals "clear" or head equals "reverse":
+        if head equals "clear" or head equals "reverse" or head equals "sort":
             if length of words less_than 2:
                 error "expected a collection after " + head
             set target_expr to parse_expr with words, 2

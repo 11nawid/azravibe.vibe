@@ -320,6 +320,82 @@ define vm_contains_value with haystack, needle:
     set ignored_result to host_exit with 1
     give back 0
 
+define vm_sort_list with collection:
+    set tag to vm_tag with collection
+    if tag not_equals 3:
+        set ignored_result to host_say with "sort requires a list"
+        give back host_exit with 1
+    set items to vm_payload with collection
+    set count to vm_list_count with items
+    if count equals 0:
+        give back 0
+    set first to vm_list_item with items, 1
+    set kind to vm_tag with first
+    if kind not_equals 0:
+        if kind not_equals 1:
+            set ignored_result to host_say with "sort requires all numbers or all strings"
+            give back host_exit with 1
+    set i to 2
+    while i less_than= count:
+        set value to vm_list_item with items, i
+        set value_kind to vm_tag with value
+        if value_kind not_equals kind:
+            set ignored_result to host_say with "sort requires all numbers or all strings"
+            give back host_exit with 1
+        add 1 to i
+    if count equals 1:
+        give back 0
+    note: Stable bottom-up merge sort. Move cell pointers, not the values.
+    set bytes to count * 8
+    set sort_buffer to host_new with bytes
+    set width to 1
+    while width less_than count:
+        set base to 0
+        while base less_than count:
+            set middle to base + width
+            if middle greater_than count:
+                set middle to count
+            set ending to middle + width
+            if ending greater_than count:
+                set ending to count
+            set left_idx to base
+            set right_idx to middle
+            set out_idx to base
+            while out_idx less_than ending:
+                set choose_left to 1
+                if left_idx equals middle:
+                    set choose_left to 0
+                otherwise:
+                    if right_idx less_than ending:
+                        set left_value to vm_list_item with items, left_idx + 1
+                        set right_value to vm_list_item with items, right_idx + 1
+                        set x to vm_payload with left_value
+                        set y to vm_payload with right_value
+                        if kind equals 1:
+                            set comparison to host_str_order with x, y
+                            if comparison greater_than 0:
+                                set choose_left to 0
+                        otherwise:
+                            if x greater_than y:
+                                set choose_left to 0
+                if choose_left equals 1:
+                    set chosen to vm_list_item with items, left_idx + 1
+                    add 1 to left_idx
+                otherwise:
+                    set chosen to vm_list_item with items, right_idx + 1
+                    add 1 to right_idx
+                set ignored_result to host_poke with sort_buffer + out_idx * 8, chosen
+                add 1 to out_idx
+            set base to ending
+        set i to 0
+        while i less_than count:
+            set value to host_peek with sort_buffer + i * 8
+            set ignored_result to host_poke with items + 8 + i * 8, value
+            add 1 to i
+        set width to width * 2
+    give back host_free with sort_buffer, bytes
+
+
 define vm_execute:
     set vm_pc to 1
     set vm_running to 1
@@ -716,6 +792,9 @@ define vm_execute:
                 set ignored_result to host_poke with items + right * 8, first_value
                 add 1 to left
                 subtract 1 from right
+        if op equals 38:
+            set collection to vm_pop
+            set ignored_result to vm_sort_list with collection
         add 1 to vm_pc
 
 define vm_boot:
