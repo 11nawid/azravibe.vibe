@@ -1,6 +1,8 @@
 note: JSON codec for the native VM. Container traversal uses explicit frames
 note: because native function locals are not reentrant.
 
+set vm_json_ok to 1
+
 define vm_json_append with buf, src:
     set data to host_peek with buf
     set capacity to host_peek with buf + 8
@@ -344,6 +346,7 @@ define vm_json_accept with frame, v:
     give back 0
 
 define vm_parse_json with h:
+    set vm_json_ok to 0
     note: frame = [parent][container][state][pending key].
     note: state 0 first, 1 key required, 2 colon, 3 value required, 4 comma/end.
     set cur to host_new with 16
@@ -481,4 +484,5 @@ define vm_parse_json with h:
     set ignored_result to host_free with cur, 16
     if root equals 0:
         give back vm_null with
+    set vm_json_ok to 1
     give back root

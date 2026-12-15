@@ -15,6 +15,7 @@ set h_empty_list to 0
 set h_empty_map to 0
 set h_to_json to 0
 set h_parse_json to 0
+set h_json_parse_ok to 0
 set h_read_file to 0
 set h_file_exists to 0
 set h_create_new_text to 0
@@ -61,6 +62,7 @@ define vm_init_names:
     set h_empty_map to host_lit with "empty map"
     set h_to_json to host_lit with "to json"
     set h_parse_json to host_lit with "parse json"
+    set h_json_parse_ok to host_lit with "json_parse_ok"
     set h_read_file to host_lit with "read file"
     set h_file_exists to host_lit with "file exists"
     set h_create_new_text to host_lit with "create_new_text_file"

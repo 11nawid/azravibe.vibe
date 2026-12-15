@@ -80,6 +80,10 @@ define vm_call_builtin with h, n:
         give back vm_str with js
     if h equals h_parse_json:
         set v to host_peek with ARG_BASE
+        set json_type to vm_tag with v
+        if json_type not_equals 1:
+            set vm_json_ok to 0
+            give back vm_null with
         set s to vm_payload with v
         give back vm_parse_json with s
     if h equals h_read_file:
@@ -731,6 +735,10 @@ define vm_execute:
             note: env_free is intercepted here so the bootstrap VM can return
             note: finished call environments to the heap free list. On the
             note: Rust host the same-named user function is a plain no-op.
+            if sym equals h_json_parse_ok:
+                set ignored_result to vm_push_bool with vm_json_ok
+                add 1 to vm_pc
+                skip next
             if sym equals h_env_free:
                 set mcell to host_peek with ARG_BASE
                 set mp to vm_payload with mcell

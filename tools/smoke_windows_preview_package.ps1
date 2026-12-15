@@ -99,6 +99,11 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($search -join '').Trim() -cne 'true') {
             throw "The installed compiler could not use its embedded search module: $search"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'json helpers.vibe'), @('use "std/json"','say is_json with "null"','say is_json with "[1,]"'))
+        $json = & $azra run 'json helpers.vibe'
+        if ($LASTEXITCODE -ne 0 -or ($json -join ',') -cne 'true,false') {
+            throw "The installed compiler could not distinguish null from malformed JSON: $json"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

@@ -6,7 +6,7 @@ $Native = (Resolve-Path -LiteralPath $Native).Path
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('azravibe-json-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 
-function Assert-JsonRoundTrip([string]$Label, [string]$InputJson, [string]$Expected) {
+function Assert-JsonRoundTrip([string]$Label, [string]$InputJson, [string]$Expected, [switch]$ExpectError) {
     [IO.File]::WriteAllText((Join-Path $stage 'input.json'), $InputJson)
     $info = [Diagnostics.ProcessStartInfo]::new($Native)
     $info.WorkingDirectory = $stage
@@ -27,7 +27,11 @@ function Assert-JsonRoundTrip([string]$Label, [string]$InputJson, [string]$Expec
         }
         $out = $stdout.GetAwaiter().GetResult().TrimEnd("`r", "`n")
         $err = $stderr.GetAwaiter().GetResult()
-        if ($p.ExitCode -ne 0 -or $out -cne $Expected) {
+        if ($ExpectError) {
+            if ($p.ExitCode -le 0 -or ($out + $err) -notlike "*runtime error: invalid or unsupported JSON*") {
+                throw "Native JSON $Label should fail normally (exit $($p.ExitCode)). $out $err"
+            }
+        } elseif ($p.ExitCode -ne 0 -or $out -cne $Expected) {
             throw "Native JSON $Label failed (exit $($p.ExitCode)). Expected '$Expected', got '$out'. $err"
         }
         Write-Host "PASS $Label"
@@ -53,8 +57,9 @@ try {
     Assert-JsonRoundTrip 'object growth' $wideMap $wideMap
     $deep = ('[' * 70) + '{"x":1}' + (']' * 70)
     Assert-JsonRoundTrip 'deep nesting' $deep $deep
+    Assert-JsonRoundTrip 'literal null' 'null' 'null'
     foreach ($bad in '01', '1.5', '2e4', '-9223372036854775809', '9223372036854775808', 'nullx', '"open', '"\q"', '"\u0000"', '"\uD83D"', '[1,]', '{"x":}', '{"x":1,}', '{"x" 1}', '{"x":[]') {
-        Assert-JsonRoundTrip "reject $bad" $bad 'null'
+        Assert-JsonRoundTrip "reject $bad" $bad '' -ExpectError
     }
 }
 finally {
