@@ -12,8 +12,8 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
     <Identity Language="en-US" Id="azra-vibe" Version="0.0.9" Publisher="azravibe" />
-    <DisplayName>Azra (.vibe) Language Support</DisplayName>
-    <Description>Syntax highlighting and language server support for Azra.</Description>
+    <DisplayName>Azravibe (.vibe) Language Support</DisplayName>
+    <Description>Syntax highlighting and language server support for Azravibe.</Description>
     <Tags>azra,vibe,programming-language</Tags>
     <Categories>Programming Languages</Categories>
   </Metadata>

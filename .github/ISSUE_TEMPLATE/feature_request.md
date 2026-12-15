@@ -12,7 +12,7 @@ What are you trying to do that is hard or impossible today?
 **Proposed syntax / API**
 
 ```vibe
-show how it should look in Azra's zero-bracket English syntax
+show how it should look in Azravibe's zero-bracket English syntax
 ```
 
 **Alternatives considered**

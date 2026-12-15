@@ -1,4 +1,4 @@
-//! Azra (`.vibe`) language — public embedding API.
+//! Azravibe (`.vibe`) language — public embedding API.
 //!
 //! ```no_run
 //! use azra::AzraEngine;
@@ -109,7 +109,7 @@ pub fn run_source(source: &str) -> Result<String, String> {
     }
 }
 
-/// The embedding handle for the Azra virtual machine.
+/// The embedding handle for the Azravibe virtual machine.
 ///
 /// Keeps the global scope, registered event handlers, timers, loaded
 /// modules, host functions and the buffered output stream between
@@ -202,7 +202,7 @@ impl AzraEngine {
         self.interp.tick(delta_time)
     }
 
-    /// Register a native host function callable from Azra scripts as
+    /// Register a native host function callable from Azravibe scripts as
     /// `my_func with arg1, arg2`.
     pub fn register_function<F>(&mut self, name: &str, func: F)
     where

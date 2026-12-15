@@ -3,7 +3,7 @@ name = "azra"
 version = "0.0.9"
 edition = "2024"
 default-run = "azra"
-description = "Azra (.vibe) standalone interpreter/VM for the Azravibe ecosystem"
+description = "Interpreter and virtual machine for the Azravibe (.vibe) language"
 license = "MIT"
 
 [lib]

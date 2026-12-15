@@ -1,6 +1,6 @@
-# Contributing to Azra
+# Contributing to Azravibe
 
-Thank you for your interest in Azra! The project is public, MIT licensed and
+Thank you for your interest in Azravibe! The project is public, MIT licensed and
 hosted at https://github.com/11nawid/azravibe.vibe. The website and hosted
 playground live at https://azravibe.com/vibe.
 
@@ -86,7 +86,7 @@ Rules:
 ## Code style
 
 - Rust: `cargo fmt` output; no new third-party dependencies without discussion.
-- Azra: 4-space indentation, no brackets, English keywords. Use `note:` for
+- Azravibe: 4-space indentation, no brackets, English keywords. Use `note:` for
   comments and prefer clear intermediate variables over dense expressions.
 - Tests must be deterministic; avoid wall-clock or network dependencies.
 

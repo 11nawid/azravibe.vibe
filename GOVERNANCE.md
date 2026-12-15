@@ -1,6 +1,6 @@
 # Governance
 
-Azra is an open-source project maintained in the public repository
+Azravibe is an open-source project maintained in the public repository
 https://github.com/11nawid/azravibe.vibe. The language website is
 https://azravibe.com/vibe.
 

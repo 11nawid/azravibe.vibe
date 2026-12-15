@@ -1,4 +1,4 @@
-# Azra one-command installer for Windows.
+# Azravibe one-command installer for Windows.
 #   irm https://raw.githubusercontent.com/11nawid/azravibe.vibe/main/install/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
@@ -6,7 +6,7 @@ $repo = "11nawid/azravibe.vibe"
 $installDir = Join-Path $env:LOCALAPPDATA "Azra\bin"
 $zip = Join-Path $env:TEMP "azra-install.zip"
 
-Write-Host "Finding the latest Azra release..." -ForegroundColor Cyan
+Write-Host "Finding the latest Azravibe release..." -ForegroundColor Cyan
 $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing
 $assetInfo = $release.assets | Where-Object { $_.name -like "azra-windows-x86_64*.zip" } | Select-Object -First 1
 if ($null -eq $assetInfo) {
@@ -33,7 +33,7 @@ Write-Host "Installed: $exe" -ForegroundColor Green
 & $exe --version
 
 # Set up VS Code highlighting automatically when VS Code is available.
-Write-Host "Installing the Azra VS Code extension..." -ForegroundColor Cyan
+Write-Host "Installing the Azravibe VS Code extension..." -ForegroundColor Cyan
 & $exe setup-vscode
 
 Write-Host "Done! Open a new terminal and run: azra run app.vibe" -ForegroundColor Green

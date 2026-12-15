@@ -3,7 +3,7 @@
 The Windows native compiler and VM sources live in bootstrap/ and tools/.
 The legacy interpreter can generate a seed executable, but that seed build is
 not proof of self-hosting. The native-only check below uses no Rust compiler or
-Rust-built Azra executable once the seed has been created.
+Rust-built Azravibe executable once the seed has been created.
 
 From the repository root, build an initial seed only if you do not already
 have a compatible Azravibe-native seed:
@@ -15,7 +15,7 @@ Then run the independent verification:
     .\tools\verify_native_only.ps1 -Seed target/azra_seed.exe
 
 It copies the sources and seed into a fresh target/native-only-* directory,
-removes Rust and any installed Azra from PATH, and uses the native bootstrap command to produce
+removes Rust and any installed Azravibe from PATH, and uses the native bootstrap command to produce
 gen2.exe. Gen2 must produce a byte-identical gen3.exe. The generated compiler
 must then check, run, and build a real program, reject missing files without
 creating them, and run all seven native bootstrap fixtures and their assertions. The native
@@ -42,7 +42,7 @@ Azravibe's native bootstrap command. Its SHA-256 is:
 
 The native rebuild matched its seed byte-for-byte, checked a source file, and
 built an executable that produced the expected output. All seven fixtures
-passed with the identical compiler. The preexisting installed Azra was not
+passed with the identical compiler. The preexisting installed Azravibe was not
 replaced. To rebuild with this compiler from the project root:
 
     .\target\azra_selfhosted.exe bootstrap

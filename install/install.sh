@@ -1,5 +1,5 @@
 #!/bin/sh
-# Azra one-command installer for Linux/macOS.
+# Azravibe one-command installer for Linux/macOS.
 #   curl -fsSL https://raw.githubusercontent.com/11nawid/azravibe.vibe/main/install/install.sh | sh
 set -eu
 
@@ -13,7 +13,7 @@ esac
 DEST="$HOME/.azra/bin"
 TMP="$(mktemp -d)"
 
-echo "Finding the latest Azra release..."
+echo "Finding the latest Azravibe release..."
 PATTERN="azra-$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')-x86_64"
 case "$(uname -s)" in Linux) PATTERN="azra-linux-x86_64" ;; Darwin) PATTERN="azra-macos-x86_64" ;; esac
 API="https://api.github.com/repos/$REPO/releases/latest"
@@ -22,7 +22,7 @@ if [ -z "$URL" ]; then
   URL="https://github.com/$REPO/releases/latest/download/$ASSET"
 fi
 
-echo "Downloading Azra..."
+echo "Downloading Azravibe..."
 curl -fsSL "$URL" -o "$TMP/azra.tar.gz"
 mkdir -p "$DEST"
 tar -xzf "$TMP/azra.tar.gz" -C "$DEST"
@@ -33,7 +33,7 @@ export PATH="$DEST:$PATH"
 
 "$DEST/azra" --version || true
 
-echo "Installing the Azra VS Code extension..."
+echo "Installing the Azravibe VS Code extension..."
 "$DEST/azra" setup-vscode || echo "Extension setup skipped; run 'azra setup-vscode' later."
 
 rm -rf "$TMP"

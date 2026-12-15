@@ -1,7 +1,7 @@
 {
   "name": "azra-vibe",
-  "displayName": "Azra (.vibe) Language Support",
-  "description": "Syntax highlighting and language-server support for the Azra programming language.",
+  "displayName": "Azravibe (.vibe) Language Support",
+  "description": "Syntax highlighting and language-server support for the Azravibe programming language.",
   "version": "0.1.0",
   "publisher": "azravibe",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "languages": [
       {
         "id": "vibe",
-        "aliases": ["Azra", "vibe"],
+        "aliases": ["Azravibe", "vibe"],
         "extensions": [".vibe"],
         "configuration": "./language-configuration.json"
       }
@@ -34,17 +34,17 @@
     "commands": [
       {
         "command": "azra.runFile",
-        "title": "Azra: Run Current File",
-        "category": "Azra"
+        "title": "Azravibe: Run Current File",
+        "category": "Azravibe"
       }
     ],
     "configuration": {
-      "title": "Azra",
+      "title": "Azravibe",
       "properties": {
         "azra.executable": {
           "type": "string",
           "default": "azra",
-          "description": "Path to the Azra executable (the `lsp` subcommand provides the language server)."
+          "description": "Path to the Azravibe executable (the `lsp` subcommand provides the language server)."
         }
       }
     }

@@ -1,15 +1,15 @@
-# Azra build security — honest position
+# Azravibe build security — honest position
 
 **No executable is truly non-reverse-engineerable.** Anyone who controls the
 machine can dump memory, single-step, patch binaries, or emulate the runtime.
-What Azra can do is make casual decompilation and tampering expensive.
+What Azravibe can do is make casual decompilation and tampering expensive.
 
-## Implemented in Azra (Round 2)
+## Implemented in Azravibe (Round 2)
 
 - `protect.vibe` seals bytecode bundles with **HMAC-SHA256** using a build
   secret. Any modification to `app.azb` fails with a clear integrity error.
 - The payload is base64url-encoded so plain bytecode is not visible at a glance.
-- `codegen.vibe` emits raw PE32+ bytes in Azra with no symbols or debug data.
+- `codegen.vibe` emits raw PE32+ bytes in Azravibe with no symbols or debug data.
 
 ## Planned hardening
 

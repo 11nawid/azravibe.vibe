@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Azra are documented here. This project follows
+All notable changes to Azravibe are documented here. This project follows
 Semantic Versioning where practical (pre-1.0 versions may break syntax).
 
 ## [Unreleased]
@@ -70,7 +70,7 @@ Semantic Versioning where practical (pre-1.0 versions may break syntax).
 
 ## [0.0.1]
 
-- Initial Azra interpreter, CLI, REPL, mock engine objects, math built-ins,
+- Initial Azravibe interpreter, CLI, REPL, mock engine objects, math built-ins,
   modules, timers, events, sandbox and `.vibe` stress suites.
 - Earlier language audit fixes: `#` comment indentation, NaN handling, modulo
   consistency, self-equality and parser chain limits.

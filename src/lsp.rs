@@ -1,4 +1,4 @@
-//! Azra language server — JSON-RPC 2.0 over stdio, no external crates.
+//! Azravibe language server — JSON-RPC 2.0 over stdio, no external crates.
 //! Provides diagnostics, completion, hover, go-to-definition and formatting.
 
 use std::collections::BTreeMap;
@@ -707,7 +707,7 @@ fn completions(text: &str) -> Vec<Json> {
                 ("kind", Json::Num(completion_kind(&word))),
                 (
                     "detail",
-                    Json::Str(documentation(&word).unwrap_or("Azra").to_string()),
+                    Json::Str(documentation(&word).unwrap_or("Azravibe").to_string()),
                 ),
             ])
         })

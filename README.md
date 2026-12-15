@@ -17,9 +17,15 @@
 
 ---
 
-Azravibe was first built in Rust. Then it was rewritten in Azravibe itself — so Azravibe
-can now build itself. It is a general-purpose, self-hosted language: one language
-for almost everything you want to make.
+Azravibe is a general-purpose programming language. Its source files use
+the `.vibe` extension, and its command-line tool is called `azra`.
+
+The original interpreter is written in Rust. The self-hosted Windows
+compiler is written in Azravibe and can rebuild itself without Rust from
+an existing native compiler. Two successive Windows builds matched byte
+for byte, and all seven bootstrap tests passed. See the
+[Windows self-hosting guide](docs/native_bootstrap_verification.md) for the
+verified workflow. The original Rust tools are still available.
 
 **A `.vibe` file is Azravibe source code** — open it in any text editor, run it with
 `azra run your-file.vibe`, or try it instantly in the

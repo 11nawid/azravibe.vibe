@@ -74,10 +74,10 @@ pub fn install() -> Result<String, String> {
         );
     }
     let mut message = if installed.is_empty() {
-        "Azra VS Code extension installed via `code` CLI".to_string()
+        "Azravibe VS Code extension installed via `code` CLI".to_string()
     } else {
         format!(
-            "Azra VS Code extension installed to {} (restart VS Code)",
+            "Azravibe VS Code extension installed to {} (restart VS Code)",
             installed[0].display()
         )
     };

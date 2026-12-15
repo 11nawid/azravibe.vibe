@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We pledge to make participation in the Azra project a harassment-free
+We pledge to make participation in the Azravibe project a harassment-free
 experience for everyone, regardless of age, body size, disability, ethnicity,
 gender identity and expression, level of experience, education, nationality,
 personal appearance, race, religion or sexual identity and orientation.

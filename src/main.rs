@@ -1,4 +1,4 @@
-//! Azra CLI — `azra run <file.vibe>`, `azra check`, `azra repl` and
+//! Azravibe CLI — `azra run <file.vibe>`, `azra check`, `azra repl` and
 //! `azra eval`.
 
 mod cli;
@@ -9,7 +9,7 @@ use cli::repl::cmd_repl;
 use std::path::PathBuf;
 
 const USAGE: &str = "\
-Azra (.vibe) interpreter — Azravibe ecosystem
+Azravibe (.vibe) interpreter
 
 USAGE:
     azra                               start the interactive interpreter
@@ -68,14 +68,14 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let launched_bare = args.is_empty();
 
-    // Recursive Azra functions (e.g. Ackermann) use Rust stack frames for
+    // Recursive Azravibe functions (e.g. Ackermann) use Rust stack frames for
     // every call. The OS default 1 MiB main-thread stack is too small, so run
     // the CLI on a worker with room for deep user code.
     let code = std::thread::Builder::new()
         .name("azra-interpreter".to_string())
         .stack_size(64 * 1024 * 1024)
         .spawn(move || cli_main(&args))
-        .expect("could not start the Azra interpreter thread")
+        .expect("could not start the Azravibe interpreter thread")
         .join()
         .unwrap_or(1);
 
@@ -401,11 +401,11 @@ fn app_and_port(args: &[String]) -> Result<(String, u16), i32> {
     })
 }
 
-/// `azra gui-native <app.vibe>` — real Win32 window driven by Azra.
+/// `azra gui-native <app.vibe>` — real Win32 window driven by Azravibe.
 #[cfg(not(target_arch = "wasm32"))]
 fn cmd_gui_native(args: &[String]) -> i32 {
     let mut file = None;
-    let mut title = "Azra App".to_string();
+    let mut title = "Azravibe App".to_string();
     let mut width = 480i32;
     let mut height = 320i32;
     let mut i = 0;

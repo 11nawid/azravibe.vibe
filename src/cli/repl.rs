@@ -1,4 +1,4 @@
-//! Interactive multi-line REPL for Azra with colorful output and syntax
+//! Interactive multi-line REPL for Azravibe with colorful output and syntax
 //! highlighting. Exit with `leave azra`, `:quit`, or Ctrl+D.
 
 use super::output::flush_output;
@@ -33,7 +33,7 @@ pub fn cmd_repl() -> i32 {
             BOLD, CYAN, RESET
         );
         println!(
-            "  {}{}║      {}{}  Azra Interactive Interpreter  {}{}  ║{}",
+            "  {}{}║      {}{}  Azravibe Interactive Interpreter  {}{}  ║{}",
             BOLD, CYAN, RESET, BOLD, RESET, BOLD, RESET
         );
         println!(
@@ -52,7 +52,7 @@ pub fn cmd_repl() -> i32 {
         );
         println!();
         println!(
-            "  {}Type Azra code and press Enter to run it.{}",
+            "  {}Type Azravibe code and press Enter to run it.{}",
             DIM, RESET
         );
         println!(
@@ -66,7 +66,7 @@ pub fn cmd_repl() -> i32 {
         println!();
     } else {
         println!(
-            "Azra REPL v{} — :help for commands, `leave azra` or :quit to exit.",
+            "Azravibe REPL v{} — :help for commands, `leave azra` or :quit to exit.",
             env!("CARGO_PKG_VERSION")
         );
     }
@@ -103,7 +103,7 @@ pub fn cmd_repl() -> i32 {
             Ok(0) => {
                 // EOF (Ctrl+D / Ctrl+Z)
                 if use_color {
-                    println!("\n{}{}Goodbye from Azra! 👋{}", BOLD, CYAN, RESET);
+                    println!("\n{}{}Goodbye from Azravibe! 👋{}", BOLD, CYAN, RESET);
                 } else {
                     println!();
                 }
@@ -121,7 +121,7 @@ pub fn cmd_repl() -> i32 {
         let lower = trimmed.trim().to_ascii_lowercase();
         if lower == "leave azra" || lower == "exit" || lower == "quit" {
             if use_color {
-                println!("\n{}{}Goodbye from Azra! 👋{}", BOLD, CYAN, RESET);
+                println!("\n{}{}Goodbye from Azravibe! 👋{}", BOLD, CYAN, RESET);
             }
             break;
         }
@@ -146,7 +146,7 @@ pub fn cmd_repl() -> i32 {
             match trimmed {
                 ":quit" | ":exit" => {
                     if use_color {
-                        println!("\n{}{}Goodbye from Azra! 👋{}", BOLD, CYAN, RESET);
+                        println!("\n{}{}Goodbye from Azravibe! 👋{}", BOLD, CYAN, RESET);
                     }
                     break;
                 }
@@ -260,7 +260,7 @@ fn print_repl_help(use_color: bool) {
     if use_color {
         println!();
         println!(
-            "  {}{}Azra Interactive Interpreter — Help{}",
+            "  {}{}Azravibe Interactive Interpreter — Help{}",
             BOLD, CYAN, RESET
         );
         println!("  {}{}", DIM, "─".repeat(40));
@@ -290,7 +290,7 @@ fn print_repl_help(use_color: bool) {
         println!();
         println!("  {}Writing code:{}", BOLD, RESET);
         println!(
-            "    {}Type any Azra statement and press Enter.{}",
+            "    {}Type any Azravibe statement and press Enter.{}",
             DIM, RESET
         );
         println!(

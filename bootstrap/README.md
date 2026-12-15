@@ -1,24 +1,24 @@
-# Self-hosted Azra compiler
+# Self-hosted Azravibe compiler
 
 
 ## Windows native rebuild
 
 The current Windows rebuild is documented in [Native bootstrap verification](../docs/native_bootstrap_verification.md).
 A compatible native compiler can run its own bootstrap command without a Rust
-compiler or a Rust-built Azra interpreter. The verification script stages two
+compiler or a Rust-built Azravibe interpreter. The verification script stages two
 native generations and compares their hashes before running smoke tests.
 
 The round notes below document earlier checkpoints and known language feature
 gaps. They are not the current Windows rebuild instructions.
 
-This directory is the beginning of a compiler and runtime written **in Azra
+This directory is the beginning of a compiler and runtime written **in Azravibe
 itself** (`.vibe`), not in Rust, C, C++ or JavaScript.
 
 ## Why this exists
 
 The original `src/` implementation is a Rust interpreter with a C++ native
 layer. That was a bootstrap implementation, not the final language. The goal is
-that the compiler, VM, standard tooling and apps are Azra programs, with a
+that the compiler, VM, standard tooling and apps are Azravibe programs, with a
 one-time bootstrap used only to run the first compiler.
 
 ## Files (all under 500 lines)
@@ -30,7 +30,7 @@ one-time bootstrap used only to run the first compiler.
 | `emit.vibe` | 117 | bytecode instruction emitters |
 | `compile_block.vibe` | 302 | statement compiler, loops, patches |
 | `compiler.vibe` | 91 | program entry point, functions, prologue |
-| `vm.vibe` | 347 | Azra stack VM |
+| `vm.vibe` | 347 | Azravibe stack VM |
 | `pe.vibe` | 212 | byte primitives, PE headers, imports |
 | `codegen.vibe` | 373 | bytecode to x64 machine code |
 | `protect.vibe` | 17 | HMAC integrity and obfuscation |
@@ -69,7 +69,7 @@ native GUI calls.
 ## Honest status
 
 **Round 1 is complete.** The compiler compiles its own source into bytecode,
-and running that bytecode on the Azra VM produces **byte-identical** output.
+and running that bytecode on the Azravibe VM produces **byte-identical** output.
 Verified by `bootstrap/tests/selfhost.vibe`
 (`self-host fixed point passed: 3775 instructions`). All regression tests pass.
 
@@ -81,7 +81,7 @@ proper break/continue patching.
 ## Round 2 progress
 
 `codegen.vibe` now emits a complete **1536-byte PE32+ console executable**
-entirely in Azra: DOS/PE/COFF headers, optional header, import directory for
+entirely in Azravibe: DOS/PE/COFF headers, optional header, import directory for
 `kernel32.dll` (`GetStdHandle`, `WriteFile`, `ExitProcess`), `.text` and
 `.idata` sections, and x64 machine code that prints a message and exits 0.
 Verified by `bootstrap/tests/native.vibe` and by running the generated EXE:
@@ -136,7 +136,7 @@ azra run bootstrap/run.vibe
 azra run bootstrap/tests/self_test.vibe
 ```
 
-`azra.exe` here is only the bootstrap host that runs the first Azra compiler.
+`azra.exe` here is only the bootstrap host that runs the first Azravibe compiler.
 
 ## Roadmap status
 
@@ -149,7 +149,7 @@ azra run bootstrap/tests/self_test.vibe
 4. **Native UI for user apps** — working framework with real Win32 windows,
    widgets, drawing, menus, dialogs and event loops, written in `.vibe`.
 5. **Tooling** — formatter, LSP and package manager are still in `src/` and
-   have not been rewritten in Azra.
+   have not been rewritten in Azravibe.
 
 `azra-app/` was a temporary test app and is intentionally not used. GUI test
 apps are single `.vibe` source files under `bootstrap/tests/` and `examples/`.
@@ -162,10 +162,10 @@ toolchain yet.
 Verified in this working tree:
 
 - All 15 standalone `bootstrap/tests/*.vibe` programs pass with the Rust host.
-- The 3-string concat EXE and the GUI auto EXE were generated from Azra source
+- The 3-string concat EXE and the GUI auto EXE were generated from Azravibe source
   with `build_bytecode_exe` and run on Windows: stdout was
   `AZRA  NATIVE  CONCAT` and `GUI_WINDOW_OKGUI_EXIT`, both with exit 0.
-- `tools/azra_cli.vibe` is an Azra-written CLI source exposing `build`, `run`,
+- `tools/azra_cli.vibe` is an Azravibe-written CLI source exposing `build`, `run`,
   `check` and `test`. `tools/bootstrap_cli.vibe` compiles it once with the Rust
   host and emits a native PE32+ `azra.exe`.
 - A second approach is now drafted: a numeric bytecode VM written entirely in
@@ -273,7 +273,7 @@ being implemented by the VM, and native codegen missing `div`/`mod`
 operations. The Rust-free acceptance test has not been run. All earlier
 caveats in the previous section still apply.
 
-## Azra-written formatter
+## Azravibe-written formatter
 
 tools/fmt.vibe formats .vibe sources: tabs become four spaces, each block is
 indented with exactly four spaces per level, comment-only lines keep their

@@ -35,7 +35,7 @@ what you got (include the full error line)
 
 **Environment**
 - OS / version:
-- Azra version (`azra --version`) or commit:
+- Azravibe version (`azra --version`) or commit:
 - Installed from (source build / release / playground):
 
 **Additional context**
