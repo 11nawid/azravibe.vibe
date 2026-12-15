@@ -101,3 +101,113 @@ define run_project_tests with path, source:
     set ignored_result to execute with code
     say count, "passed, 0 failed"
     give back 0
+
+
+note: Directory mode isolates each selected file in a child native CLI process.
+note: Compiler, import, runtime, and assertion failures cannot abort other files.
+
+define has_project_test_header with source:
+    for each raw_line in split source by "\n":
+        set candidate to trim of raw_line
+        if candidate equals "test" or candidate starts with "test " or candidate starts with "test\t":
+            set parsed to tokenize_line with raw_line
+            if key "indent" of parsed equals 0:
+                give back true
+    give back false
+
+define discover_project_tests with folder, suite, depth:
+    if depth greater_than 64:
+        set issues to key "errors" of suite
+        add "test folder depth exceeded at " + folder to issues
+        give back 0
+    set entries to test_directory_entries with folder
+    if entries equals nothing:
+        set issues to key "errors" of suite
+        add "could not list test folder: " + folder to issues
+        give back 0
+    for each entry in entries:
+        if entry starts with "/":
+            set directory_parts to split entry by "/"
+            set subfolder to item 2 of directory_parts
+            set child_folder to module_file with folder, subfolder
+            set ignored_result to discover_project_tests with child_folder, suite, depth + 1
+            skip next
+        set parts to split entry by "."
+        set suffix to last item of parts
+        set low_suffix to lowercase of suffix
+        if low_suffix not_equals "vibe":
+            skip next
+        set path to module_file with folder, entry
+        set available to file exists path
+        if available equals false:
+            set issues to key "errors" of suite
+            add "could not read test candidate: " + path to issues
+            skip next
+        set source to read file path
+        set has_header to has_project_test_header with source
+        if has_header equals true:
+            set files to key "files" of suite
+            add path to files
+    give back 0
+
+define sorted_project_test_paths with files:
+    set count to length of files
+    if count less_than 2:
+        give back files
+    set middle to count / 2
+    set left_input to empty list
+    set right_input to empty list
+    repeat with i from 1 to middle by 1:
+        add item i of files to left_input
+    repeat with i from middle + 1 to count by 1:
+        add item i of files to right_input
+    set left_list to sorted_project_test_paths with left_input
+    set right_list to sorted_project_test_paths with right_input
+    set result to empty list
+    set a to 1
+    set b to 1
+    while a less_than= length of left_list and b less_than= length of right_list:
+        set left_path to item a of left_list
+        set right_path to item b of right_list
+        set left_first to test_path_less with left_path, right_path
+        if left_first equals true:
+            add left_path to result
+            add 1 to a
+        otherwise:
+            add right_path to result
+            add 1 to b
+    while a less_than= length of left_list:
+        add item a of left_list to result
+        add 1 to a
+    while b less_than= length of right_list:
+        add item b of right_list to result
+        add 1 to b
+    give back result
+
+define run_project_test_folder with folder:
+    set suite to empty map
+    set key "files" of suite to empty list
+    set key "errors" of suite to empty list
+    set ignored_result to discover_project_tests with folder, suite, 0
+    set files to sorted_project_test_paths with key "files" of suite
+    set issues to key "errors" of suite
+    for each issue in issues:
+        say "ERROR", issue
+    if length of files equals 0 and length of issues equals 0:
+        say "no .vibe test files found under", folder
+        give back 0
+    set passed to 0
+    set failed to 0
+    for each path in files:
+        say "FILE", path
+        set status to test_run_file_child with path
+        if status equals 0:
+            add 1 to passed
+            say "PASS file:", path
+        otherwise:
+            add 1 to failed
+            say "FAIL file:", path, "(exit", status, ")"
+    say "test files:", passed, "passed,", failed, "failed,", length of issues, "discovery errors"
+    if failed greater_than 0 or length of issues greater_than 0:
+        error "project test folder failed"
+    give back 0

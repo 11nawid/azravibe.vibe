@@ -166,6 +166,27 @@ define vm_call_builtin with h, n:
         give back vm_num with a
     if h equals h_cli_args:
         give back vm_cli_args with
+    if h equals h_test_is_dir:
+        set path_value to host_peek with ARG_BASE
+        set path_ptr to vm_payload with path_value
+        set directory to host_path_is_dir with path_ptr
+        give back vm_bool with directory
+    if h equals h_test_entries:
+        set path_value to host_peek with ARG_BASE
+        set path_ptr to vm_payload with path_value
+        give back host_walk_entries with path_ptr
+    if h equals h_test_path_less:
+        set a_val to host_peek with ARG_BASE
+        set b_val to host_peek with ARG_BASE + 8
+        set a_ptr to vm_payload with a_val
+        set b_ptr to vm_payload with b_val
+        set before to host_path_less with a_ptr, b_ptr
+        give back vm_bool with before
+    if h equals h_test_run_file:
+        set path_value to host_peek with ARG_BASE
+        set path_ptr to vm_payload with path_value
+        set status to host_run_test_file with path_ptr
+        give back vm_num with status
     if h equals h_repl_line:
         set input_ptr to host_repl_line with
         if input_ptr equals 0:

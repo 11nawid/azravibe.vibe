@@ -18,7 +18,19 @@ Example:
     test "can reuse setup":
         assert equals input_value, 21
 
-The file and its recognized imports are expanded once. The runner compiles the
+To run a whole test folder, use:
+
+    azra test tests
+
+Folder mode recursively finds .vibe files containing top-level test headers,
+then runs them in deterministic path order. It skips junctions and
+symlinks encountered during discovery. Files without test headers are skipped without running their setup.
+Each selected file runs in a separate native CLI process, so assertion, compile,
+or import failures in one file do not prevent the remaining files from running.
+The summary counts passing and failing files, and returns a nonzero exit code
+if a file fails or a folder cannot be scanned.
+
+In single-file mode, the file and its recognized imports are expanded once. The runner compiles the
 file with its top-level tests represented as generated functions, runs normal
 top-level setup exactly once, and calls tests in source order. Each test prints
 a RUN line before execution and a PASS line only if it returns normally. A file
@@ -27,14 +39,13 @@ without a path still runs the existing bootstrap fixture suite.
 
 ## Native preview limits
 
-- Single file only; directory scanning is not implemented.
 - Use top-level test headers with quoted names and a trailing colon, with no
   inline comment after the colon. The first body statement must have the
   native compiler's four-space indentation. Nested test definitions and
   explicit give back statements inside tests are rejected.
-- The runner stops at the first runtime error or failed assertion. The RUN
-  line names the test in progress. Unlike the Rust runner, it does not
-  collect failures or continue with later tests.
+- Within one file, the runner stops at the first runtime error or failed
+  assertion. The RUN line names the active test. Directory mode continues
+  with other files, but does not run later tests in the failing file.
 - The native VM gives each generated function its own local bindings.
   Setting an existing scalar from within a test shadows it locally; the Rust
   runner can update a binding in the enclosing scope. Mutable lists, maps,
@@ -51,3 +62,7 @@ without a path still runs the existing bootstrap fixture suite.
 For a compiler built before CLI integration, add -ModuleOnly to exercise the
 same runner through an isolated Azravibe driver. This mode does not verify
 the azra test dispatch.
+
+To verify folder discovery and failure isolation on Windows:
+
+    pwsh -NoProfile -File tools/test_native_project_test_folders.ps1 -Compiler target/azra_directory_tests_candidate.exe

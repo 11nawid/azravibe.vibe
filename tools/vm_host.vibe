@@ -317,6 +317,122 @@ define host_repl_line:
     set ignored_result to host_poke_byte with result_ptr + used, 0
     give back result_ptr
 
+define host_path_is_dir with path_ptr:
+    set flags to GetFileAttributesA with path_ptr
+    if flags equals 4294967295:
+        give back 0
+    if flags equals -1:
+        give back 0
+    give back flags / 16 modulo 2
+
+define host_walk_entries with path_ptr:
+    note: Concatenation may extend its first argument in place; keep the caller's path unchanged.
+    set path_len to host_strlen2 with path_ptr
+    set query_base to host_new with path_len + 1
+    set ignored_result to host_copy with query_base, path_ptr, path_len
+    set ignored_result to host_poke_byte with query_base + path_len, 0
+    set query to host_str_concat with query_base, "\\*"
+    set entry_data to host_new with 328
+    set result to vm_empty_list with
+    set search_handle to FindFirstFileA with query, entry_data
+    if search_handle equals -1:
+        set reason to GetLastError with
+        if reason equals 2:
+            give back result
+        give back vm_null with
+    set count to 0
+    while 1 equals 1:
+        set low_flags to host_byte with entry_data
+        set high_flags to host_byte with entry_data + 1
+        set reparse to high_flags / 4 modulo 2
+        if reparse equals 0:
+            set filename_ptr to entry_data + 44
+            set name_length to host_strlen2 with filename_ptr
+            set first_char to host_byte with filename_ptr
+            set second_char to host_byte with filename_ptr + 1
+            set skip_dots to 0
+            if first_char equals 46:
+                if name_length equals 1:
+                    set skip_dots to 1
+                if name_length equals 2:
+                    if second_char equals 46:
+                        set skip_dots to 1
+            if skip_dots equals 0:
+                set copied_name to host_new with name_length + 1
+                set ignored_result to host_copy with copied_name, filename_ptr, name_length
+                set ignored_result to host_poke_byte with copied_name + name_length, 0
+                set dir_bit to low_flags / 16 modulo 2
+                if dir_bit equals 1:
+                    set copied_name to host_str_concat with "/", copied_name
+                set entry_value to vm_str with copied_name
+                set slots to vm_list_room with result, count + 1
+                add 1 to count
+                set ignored_result to host_poke with slots + count * 8, entry_value
+                set ignored_result to host_poke with slots, count
+        set next_ok to FindNextFileA with search_handle, entry_data
+        if next_ok equals 0:
+            set reason to GetLastError with
+            set ignored_result to FindClose with search_handle
+            if reason equals 18:
+                give back result
+            give back vm_null with
+
+define host_path_less with a_ptr, b_ptr:
+    set offset to 0
+    while 1 equals 1:
+        set av to host_byte with a_ptr + offset
+        set bv to host_byte with b_ptr + offset
+        if av less_than bv:
+            give back 1
+        if av greater_than bv:
+            give back 0
+        if av equals 0:
+            give back 0
+        add 1 to offset
+
+define host_run_test_file with file_ptr:
+    set exe_ptr to host_new with 32768
+    set exe_len to GetModuleFileNameA with 0, exe_ptr, 32768
+    if exe_len equals 0:
+        give back 125
+    if exe_len greater_than= 32768:
+        give back 125
+    set command_ptr to host_str_concat with "\"", exe_ptr
+    set command_ptr to host_str_concat with command_ptr, "\" test \""
+    set command_ptr to host_str_concat with command_ptr, file_ptr
+    set command_ptr to host_str_concat with command_ptr, "\""
+    set startup to host_new with 104
+    set process_info to host_new with 32
+    set zero_pos to 0
+    while zero_pos less_than 104:
+        set ignored_result to host_poke with startup + zero_pos, 0
+        add 8 to zero_pos
+    set ignored_result to host_poke with startup, 104
+    note: STARTF_USESTDHANDLES; preserve redirected stdout and stderr in CI.
+    set ignored_result to host_poke with startup + 60, 256
+    set std_in to GetStdHandle with -10
+    set stdout_handle to GetStdHandle with -11
+    set stderr_handle to GetStdHandle with -12
+    set ignored_result to host_poke with startup + 80, std_in
+    set ignored_result to host_poke with startup + 88, stdout_handle
+    set ignored_result to host_poke with startup + 96, stderr_handle
+    set needs_zero to host_poke with process_info + 24, 0
+    set started to CreateProcessA with exe_ptr, command_ptr, 0, 0, 1, 0, 0, 0, startup, process_info
+    if started equals 0:
+        give back 125
+    set proc to host_peek with process_info
+    set thread_handle to host_peek with process_info + 8
+    set ignored_result to CloseHandle with thread_handle
+    set waited to WaitForSingleObject with proc, 4294967295
+    set returned to GetExitCodeProcess with proc, process_info + 24
+    set exit_status to host_peek with process_info + 24
+    set ignored_result to CloseHandle with proc
+    if waited not_equals 0:
+        give back 125
+    if returned equals 0:
+        give back 125
+    give back exit_status
+
 define host_exit with code:
     set ignored_result to ExitProcess with code
     give back 0

@@ -43,8 +43,10 @@ try {
         & $azra pkg add math --path '../local math'
         if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not link a local package.' }
         [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('use "math"','test "arithmetic":','    set actual to product with 6, 7','    assert equals actual, 42'))
-        $result = & $azra test 'sample test.vibe'
-        if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch '1 passed, 0 failed') {
+        New-Item -ItemType Directory -Path 'nested tests' | Out-Null
+        [IO.File]::WriteAllLines((Join-Path $sample 'nested tests/extra.vibe'), @('test "second test file":','    assert equals 5, 5'))
+        $result = & $azra test '.'
+        if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'test files: 2 passed, 0 failed, 0 discovery errors') {
             throw "The installed compiler could not run a project test: $result"
         }
         $result = & $azra run 'main.vibe'

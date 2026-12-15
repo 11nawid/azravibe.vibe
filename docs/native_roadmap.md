@@ -20,9 +20,9 @@ separate job of making native Azravibe the default download.
 
 ## Feature-by-feature replacement
 
-1. Developer commands: the preview includes formatting, single-file project
-   tests, project scaffolding, and a stateful REPL. Multi-file test discovery,
-   REPL imports and saved history still need native coverage.
+1. Developer commands: the preview includes formatting, recursive project
+   tests, project scaffolding, and a stateful REPL. REPL imports and saved
+   history still need native coverage.
 2. Core language and diagnostics: collections, modules, UTF-8 text, JSON,
    numeric types, exceptions, event handling, and precise errors. Add a
    comparison case before promoting each behavior.

@@ -18,7 +18,7 @@ define print_help:
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
-    say "  azra test [FILE]              run project tests or the bootstrap fixtures"
+    say "  azra test [FILE|FOLDER]       run project tests or the bootstrap fixtures"
     say "  azra init [NAME]              create a new project in this directory"
     say "  azra pkg init [NAME]          alias for azra init"
     say "  azra pkg add NAME --path DIR  link a local package"
@@ -116,10 +116,14 @@ define main with argv:
             give back 0
         if count equals 2:
             set test_path to item 2 of argv
+            set is_folder to test_is_dir with test_path
+            if is_folder equals true:
+                set ignored_result to run_project_test_folder with test_path
+                give back 0
             set test_src to cli_read_source with test_path
             set ignored_result to run_project_tests with test_path, test_src
             give back 0
-        error "usage: azra test [FILE]"
+        error "usage: azra test [FILE|FOLDER]"
     if command equals "init" or command equals "pkg":
         set name_index to 2
         if command equals "pkg":
