@@ -40,6 +40,7 @@ try {
         throw 'The isolated installer test can still find an installed Azravibe or Rust tool.'
     }
     Invoke-Gate 'test_windows_native_install.ps1' @('-Compiler',$Compiler,'-ExpectVersion')
+    Invoke-Gate 'test_windows_native_migration.ps1' @('-Compiler',$Compiler,'-Reference',$Reference)
     if ($Rebuild) { Invoke-Gate 'verify_native_only.ps1' @('-Seed',$Compiler) }
 } finally { $env:PATH = $previousPath }
 
