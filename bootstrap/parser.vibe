@@ -175,35 +175,41 @@ define parse_cmp with words, pos:
     set left_r to parse_add with words, pos
     set left to key "node" of left_r
     set p to key "pos" of left_r
-    set op to peek with words, p
-    set known to false
-    if op equals "equals":
-        set known to true
-    if op equals "not_equals":
-        set known to true
-    if op equals "less_than":
-        set known to true
-    if op equals "less_than=":
-        set known to true
-    if op equals "greater_than":
-        set known to true
-    if op equals "greater_than=":
-        set known to true
-    if op equals "contains":
-        set known to true
-    set op2 to peek with words, p + 1
-    if op equals "starts" and op2 equals "with":
-        set op to "starts with"
-        set known to true
-    if op equals "has" and op2 equals "key":
-        set op to "haskey"
-        set known to true
-    set right_at to p + 1
-    if op equals "starts with":
-        set right_at to p + 2
-    if op equals "haskey":
-        set right_at to p + 2
-    if known equals true:
+    set chain_length to 0
+    while true:
+        set op to peek with words, p
+        set known to false
+        if op equals "equals":
+            set known to true
+        if op equals "not_equals":
+            set known to true
+        if op equals "less_than":
+            set known to true
+        if op equals "less_than=":
+            set known to true
+        if op equals "greater_than":
+            set known to true
+        if op equals "greater_than=":
+            set known to true
+        if op equals "contains":
+            set known to true
+        set op2 to peek with words, p + 1
+        if op equals "starts" and op2 equals "with":
+            set op to "starts with"
+            set known to true
+        if op equals "has" and op2 equals "key":
+            set op to "haskey"
+            set known to true
+        set right_at to p + 1
+        if op equals "starts with":
+            set right_at to p + 2
+        if op equals "haskey":
+            set right_at to p + 2
+        if known equals false:
+            stop loop
+        add 1 to chain_length
+        if chain_length greater_than 256:
+            error "expression chain too long (maximum 256 comparison operators)"
         set right_r to parse_add with words, right_at
         set right to key "node" of right_r
         set p to key "pos" of right_r

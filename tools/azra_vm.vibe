@@ -286,6 +286,36 @@ define vm_bcmp with a, b, op:
         give back vm_bool with x greater_than= y
     give back vm_bool with 0
 
+define vm_contains_value with haystack, needle:
+    set kind to vm_tag with haystack
+    if kind equals 3:
+        set items to vm_payload with haystack
+        set count to vm_list_count with items
+        set i to 1
+        while i less_than= count:
+            set value to vm_list_item with items, i
+            set comparison to vm_bcmp with value, needle, 9
+            set is_equal to vm_payload with comparison
+            if is_equal equals 1:
+                give back 1
+            add 1 to i
+        give back 0
+    if kind equals 1:
+        set needle_kind to vm_tag with needle
+        if needle_kind equals 1:
+            set text_ptr to vm_payload with haystack
+            set needle_ptr to vm_payload with needle
+            set needle_size to host_str_len with needle_ptr
+            if needle_size equals 0:
+                give back 1
+            set match_offset to host_str_find with text_ptr, needle_ptr
+            if match_offset greater_than 0:
+                give back 1
+            give back 0
+    set ignored_result to host_say with "contains requires two strings or a list on the left"
+    set ignored_result to host_exit with 1
+    give back 0
+
 define vm_execute:
     set vm_pc to 1
     set vm_running to 1
@@ -597,13 +627,8 @@ define vm_execute:
         if op equals 28:
             set b to vm_pop
             set a to vm_pop
-            set h to vm_payload with a
-            set s to vm_payload with b
-            set pos to host_str_find with h, s
-            if pos greater_than 0:
-                set ignored_result to vm_push_bool with 1
-            otherwise:
-                set ignored_result to vm_push_bool with 0
+            set found to vm_contains_value with a, b
+            set ignored_result to vm_push_bool with found
         if op equals 29:
             set b to vm_pop
             set a to vm_pop
