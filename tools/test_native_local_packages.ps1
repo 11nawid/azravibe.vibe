@@ -24,9 +24,11 @@ function Need([bool]$OK,[string]$Label,[string]$Details='') {
 [IO.File]::WriteAllLines((Join-Path $src 'unsafe_path.vibe'), @('use "math/../../helper"','say "unexpected"'))
 
 $oldPath = $env:PATH
+$oldRegistry = $env:AZRA_REGISTRY
 Push-Location $app
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+    $env:AZRA_REGISTRY = Join-Path $root 'unused registry'
     $r = Run-Local @('init','consumer')
     Need ($r.Exit -eq 0) 'initialize consumer' $r.Text
     [IO.File]::AppendAllLines((Join-Path $app 'azra.toml'), [string[]]@('# keep this comment','[dependencies] # local links','','[other]','metadata = "keep me"'))
@@ -60,9 +62,10 @@ try {
     Need ($r.Exit -ne 0 -and $r.Text -like '*module not found*') 'reject traversal in a package submodule import' $r.Text
     [IO.File]::WriteAllText((Join-Path $app 'azra.toml'), $manifest.Replace('math = { path = "../Math library" }', 'math = "*"'))
     $r = Run-Local @('pkg','install')
-    Need ($r.Exit -ne 0 -and $r.Text -like '*must use*' -and $lock -ceq [IO.File]::ReadAllText($lockPath)) 'reject registry-only dependency without replacing the valid lockfile' $r.Text
+    Need ($r.Exit -ne 0 -and $r.Text -like '*no matching offline package*' -and $lock -ceq [IO.File]::ReadAllText($lockPath)) 'reject unpublished registry dependency without replacing the valid lockfile' $r.Text
 } finally {
     $env:PATH = $oldPath
+    $env:AZRA_REGISTRY = $oldRegistry
     Pop-Location
 }
 "Native offline package workflow passed: $root"

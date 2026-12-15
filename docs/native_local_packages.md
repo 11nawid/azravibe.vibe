@@ -24,7 +24,7 @@ importing file. Run, check, test and build use the same resolver.
 
 `pkg install` validates direct local links and records their declared paths
 and current versions in `azra.lock`. The links are live; files are not copied
-and the lockfile is a record, not a content pin. This preview does not provide
-a registry, version resolution, fetching, or a transitive lockfile. Re-run
+and the lockfile is a record, not a content pin. For versioned snapshots, see the [offline registry](native_package_registry.md).
+The preview does not fetch remote packages or write a transitive lockfile. Re-run
 `pkg install` after moving or updating a package. Use the Rust package manager
 for features outside this preview.

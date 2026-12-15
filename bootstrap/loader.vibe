@@ -1,6 +1,7 @@
 note: loader.vibe — resolves `use` module imports for the Azra-written compiler.
 use "compiler.vibe"
 use "local_packages.vibe"
+use "registry_packages.vibe"
 
 define path_is_absolute with path:
     if path starts with "/":

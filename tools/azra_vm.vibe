@@ -187,6 +187,36 @@ define vm_call_builtin with h, n:
         set path_ptr to vm_payload with path_value
         set status to host_run_test_file with path_ptr
         give back vm_num with status
+    if h equals h_registry_home:
+        set root_ptr to host_registry_home with
+        if root_ptr equals 0:
+            set root_ptr to host_lit with ""
+        if root_ptr equals -1:
+            set ignored_result to host_say with "AZRA_REGISTRY is too long"
+            give back host_exit with 1
+        give back vm_str with root_ptr
+    if h equals h_registry_mkdir:
+        set path_value to host_peek with ARG_BASE
+        set path_ptr to vm_payload with path_value
+        set made to host_registry_mkdir with path_ptr
+        give back vm_num with made
+    if h equals h_registry_copy:
+        set a_val to host_peek with ARG_BASE
+        set b_val to host_peek with ARG_BASE + 8
+        set a_ptr to vm_payload with a_val
+        set b_ptr to vm_payload with b_val
+        set copied to CopyFileA with a_ptr, b_ptr, 1
+        give back vm_bool with copied
+    if h equals h_registry_move:
+        set a_val to host_peek with ARG_BASE
+        set b_val to host_peek with ARG_BASE + 8
+        set a_ptr to vm_payload with a_val
+        set b_ptr to vm_payload with b_val
+        set moved to MoveFileA with a_ptr, b_ptr
+        give back vm_bool with moved
+    if h equals h_registry_nonce:
+        set proc_id to GetCurrentProcessId with
+        give back vm_num with proc_id
     if h equals h_repl_line:
         set input_ptr to host_repl_line with
         if input_ptr equals 0:

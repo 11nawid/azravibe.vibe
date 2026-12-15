@@ -29,6 +29,7 @@ Invoke-Gate 'test_native_project_tests.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_project_test_folders.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_project_init.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_local_packages.ps1' @('-Compiler',$Compiler)
+Invoke-Gate 'test_native_package_registry.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_repl.ps1' @('-Compiler',$Compiler)
 $previousPath = $env:PATH
 try {

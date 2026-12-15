@@ -53,16 +53,22 @@ define pkg_add_local with alias, raw_path:
     set path to replace "\\" with "/" in raw_path
     if path equals "" or path contains "\"" or path contains "\n" or path contains "\r" or path contains "\t":
         error "invalid local package path"
+    set ignored_result to pkg_local_info with "", alias, path
+    set raw_value to "\{ path = \"" + path + "\" \}"
+    set ignored_result to pkg_write_dependency with alias, raw_value
+    say "linked local package:", alias, "from", path
+    give back 0
+
+define pkg_write_dependency with alias, raw_value:
     set project to lp_read with "azra.toml"
     set deps to key "dependencies" of project
     if deps has key alias:
         error "dependency already exists: " + alias
-    set ignored_result to pkg_local_info with "", alias, path
     set original to read file "azra.toml"
     set eol to "\n"
     if original contains "\r\n":
         set eol to "\r\n"
-    set added_line to alias + " = \{ path = \"" + path + "\" \}"
+    set added_line to alias + " = " + raw_value
     set normalized to replace "\r\n" with "\n" in original
     if key "has_dependencies" of project equals true:
         set output to empty list
@@ -78,32 +84,199 @@ define pkg_add_local with alias, raw_path:
     otherwise:
         set result to original + eol + "[dependencies]" + eol + added_line + eol
         write result to file "azra.toml"
-    say "linked local package:", alias, "from", path
     give back 0
 
-define pkg_status_local with do_lock:
+define pkg_status_local with do_lock, update_versions:
     set project to lp_read with "azra.toml"
     set deps to key "dependencies" of project
     set ordered to key "order" of project
     set rows to empty list
-    set lock to "# Azravibe native local-path lockfile\n"
+    set lock to "# Azravibe native offline lockfile\n"
     for each alias in ordered:
-        set path to lp_dep_path with alias, key alias of deps
-        set metadata to pkg_local_info with "", alias, path
-        set version to key "version" of metadata
-        set pkg_name to key "name" of metadata
+        set raw to key alias of deps
+        set kind to trim of raw
+        set origin to "path"
+        if kind starts with "\{":
+            set path to lp_dep_path with alias, raw
+            set metadata to pkg_local_info with "", alias, path
+            set version to key "version" of metadata
+            set pkg_name to key "name" of metadata
+        otherwise:
+            set origin to "native-registry"
+            set ignored_result to pkg_check_alias with alias
+            set requirement to reg_requirement with alias, raw
+            set picked to nothing
+            if update_versions equals false:
+                set picked to reg_locked_package with "", alias, requirement
+            if picked equals nothing:
+                if do_lock equals false:
+                    error "registry package is not locked; run azra pkg install: " + alias
+                set picked to reg_select with "", alias, requirement
+            set version to key "version" of picked
+            set directory to key "directory" of picked
+            set metadata to pkg_local_info with "", alias, directory
+            if key "version" of metadata not_equals version or key "name" of metadata not_equals alias:
+                error "registry metadata does not match the locked package: " + alias
+            set pkg_name to alias
+            set path to alias + "/" + version
         set row to alias + " -> " + pkg_name + "@" + version + " (" + path + ")"
         add row to rows
         set alias_json to to json alias
         set version_json to to json version
         set path_json to to json path
-        set lock to lock + "\n[[package]]\nname = " + alias_json + "\nversion = " + version_json + "\nsource = \"path\"\npath = " + path_json + "\ndepends = \"\"\n"
+        set origin_json to to json origin
+        set lock to lock + "\n[[package]]\nname = " + alias_json + "\nversion = " + version_json + "\nsource = " + origin_json + "\npath = " + path_json + "\ndepends = \"\"\n"
     if do_lock equals true:
         write lock to file "azra.lock"
-        say "validated local packages:", length of rows
+        say "validated packages:", length of rows
     otherwise:
         if length of rows equals 0:
             say "no local dependencies"
         for each row in rows:
             say row
+    give back 0
+
+
+define pkg_add_registry with spec:
+    set parts to split spec by "@"
+    if length of parts greater_than 2:
+        error "usage: azra pkg add NAME[@VERSION]"
+    set alias to item 1 of parts
+    set ignored_result to pkg_check_alias with alias
+    set req to "*"
+    if length of parts equals 2:
+        set req to item 2 of parts
+    set ignored_result to reg_parse_requirement with req
+    set raw_value to "\"" + req + "\""
+    set ignored_result to pkg_write_dependency with alias, raw_value
+    say "added offline registry dependency:", alias, req
+    give back 0
+
+define pkg_registry_copy_sources with origin, destination:
+    set pending_from to empty list
+    set pending_to to empty list
+    set pending_depth to empty list
+    add origin to pending_from
+    add destination to pending_to
+    add 0 to pending_depth
+    set cursor to 1
+    while cursor less_than= length of pending_from:
+        set source_dir to item cursor of pending_from
+        set dest_dir to item cursor of pending_to
+        set depth to item cursor of pending_depth
+        add 1 to cursor
+        if depth greater_than 64:
+            error "package source tree is too deep"
+        set contents to test_directory_entries with source_dir
+        if contents equals nothing:
+            error "could not list package source folder: " + source_dir
+        for each entry in contents:
+            if entry starts with "/":
+                set path_parts to split entry by "/"
+                set dirname to item 2 of path_parts
+                if dirname equals ".azra" or dirname equals ".git" or dirname equals "target" or dirname starts with ".stage-":
+                    skip next
+                set source_child to module_file with source_dir, dirname
+                set dest_child to module_file with dest_dir, dirname
+                set made to registry_mkdir with dest_child
+                if made not_equals 1:
+                    error "could not create package staging folder: " + dest_child
+                add source_child to pending_from
+                add dest_child to pending_to
+                add depth + 1 to pending_depth
+                skip next
+            set ext_parts to split entry by "."
+            set ext to last item of ext_parts
+            set ext to lowercase of ext
+            if ext equals "vibe":
+                set source_file to module_file with source_dir, entry
+                set dest_file to module_file with dest_dir, entry
+                set copied to registry_copy with source_file, dest_file
+                if copied equals false:
+                    error "could not copy package module: " + source_file
+    give back 0
+
+define pkg_publish_registry with folder:
+    set source to normalize_path with folder
+    if source equals "":
+        set source to "."
+    set source_manifest to module_file with source, "azra.toml"
+    set metadata to pkg_local_info with "", "publication", source
+    set alias to key "name" of metadata
+    set version to key "version" of metadata
+    set ignored_result to pkg_check_alias with alias
+    set numeric to reg_parts with version
+    if numeric equals nothing:
+        error "package version must be a stable X.Y.Z"
+    set manifest to lp_read with source_manifest
+    set dependencies to key "order" of manifest
+    if length of dependencies greater_than 0:
+        error "the native offline registry preview does not publish packages with dependencies"
+    set root to reg_root with ""
+    if root equals ".azra/registry":
+        set made to registry_mkdir with ".azra"
+        if made equals 0:
+            error "could not create .azra"
+    set made to registry_mkdir with root
+    if made equals 0:
+        error "could not create registry directory: " + root
+    set pkg_folder to module_file with root, alias
+    set made to registry_mkdir with pkg_folder
+    if made equals 0:
+        error "could not create registry package directory: " + pkg_folder
+    set final_dir to module_file with pkg_folder, version
+    set exists to test_is_dir with final_dir
+    if exists equals true:
+        error "immutable offline version already exists: " + alias + "@" + version
+    set nonce to registry_nonce with
+    set stage_name to ".stage-" + nonce
+    set stage to module_file with pkg_folder, stage_name
+    set made to registry_mkdir with stage
+    if made not_equals 1:
+        error "could not create registry staging folder: " + stage
+    set ignored_result to pkg_registry_copy_sources with source, stage
+    set stage_manifest to module_file with stage, "azra.toml"
+    set copied to registry_copy with source_manifest, stage_manifest
+    if copied equals false:
+        error "could not copy package manifest: " + source_manifest
+    set moved to registry_move with stage, final_dir
+    if moved equals false:
+        error "could not finalize immutable package: " + alias + "@" + version
+    say "published offline:", alias + "@" + version
+    give back 0
+
+define pkg_registry_list:
+    set root to reg_root with ""
+    set exists to test_is_dir with root
+    if exists equals false:
+        say "offline registry is empty"
+        give back 0
+    set entries to test_directory_entries with root
+    if entries equals nothing:
+        error "could not read offline registry"
+    set result to empty list
+    for each entry in entries:
+        if entry starts with "/":
+            set name_parts to split entry by "/"
+            set alias to item 2 of name_parts
+            set folder to module_file with root, alias
+            set versions to test_directory_entries with folder
+            if versions equals nothing:
+                skip next
+            for each child in versions:
+                if child starts with "/":
+                    set version_parts to split child by "/"
+                    set version to item 2 of version_parts
+                    set numbers to reg_parts with version
+                    if numbers equals nothing:
+                        skip next
+                    set destination to module_file with folder, version
+                    set location to module_file with destination, "azra.toml"
+                    if file exists location:
+                        add alias + "@" + version to result
+    if length of result equals 0:
+        say "offline registry is empty"
+    set ordered to sorted_project_test_paths with result
+    for each item_name in ordered:
+        say item_name
     give back 0

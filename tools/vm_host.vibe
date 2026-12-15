@@ -433,6 +433,33 @@ define host_run_test_file with file_ptr:
         give back 125
     give back exit_status
 
+define host_registry_home:
+    set addr to host_new with 32768
+    set n to GetEnvironmentVariableA with "AZRA_REGISTRY", addr, 32768
+    if n equals 0:
+        give back 0
+    if n greater_than= 32768:
+        give back -1
+    give back addr
+
+define host_registry_mkdir with path_ptr:
+    set made to CreateDirectoryA with path_ptr, 0
+    if made not_equals 0:
+        give back 1
+    set code to GetLastError with
+    if code equals 183:
+        set flags to GetFileAttributesA with path_ptr
+        if flags equals 4294967295:
+            give back 0
+        if flags equals -1:
+            give back 0
+        set is_directory to flags / 16 modulo 2
+        set is_reparse to flags / 1024 modulo 2
+        if is_directory equals 1:
+            if is_reparse equals 0:
+                give back 2
+    give back 0
+
 define host_exit with code:
     set ignored_result to ExitProcess with code
     give back 0

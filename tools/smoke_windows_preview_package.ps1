@@ -38,14 +38,24 @@ try {
         }
         $library = Join-Path $root 'local math'
         New-Item -ItemType Directory -Path $library | Out-Null
-        [IO.File]::WriteAllLines((Join-Path $library 'azra.toml'), @('[package]', 'name = "math"', 'version = "0.1.0"', 'entry = "math.vibe"'))
+        [IO.File]::WriteAllLines((Join-Path $library 'azra.toml'), @('[package]', 'name = "snapshot_math"', 'version = "0.1.0"', 'entry = "math.vibe"'))
         [IO.File]::WriteAllLines((Join-Path $library 'math.vibe'), @('define product with a, b:', '    give back a * b'))
         & $azra pkg add math --path '../local math'
         if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not link a local package.' }
         [IO.File]::WriteAllLines((Join-Path $sample 'sample test.vibe'), @('use "math"','test "arithmetic":','    set actual to product with 6, 7','    assert equals actual, 42'))
-        New-Item -ItemType Directory -Path 'nested tests' | Out-Null
-        [IO.File]::WriteAllLines((Join-Path $sample 'nested tests/extra.vibe'), @('test "second test file":','    assert equals 5, 5'))
-        $result = & $azra test '.'
+        $previousRegistry = $env:AZRA_REGISTRY
+        try {
+            $env:AZRA_REGISTRY = $null
+            & $azra pkg publish '../local math'
+            if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not publish an offline package.' }
+            & $azra pkg add 'snapshot_math@=0.1.0'
+            if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not add a registry package.' }
+            & $azra pkg install
+            if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not lock a registry package.' }
+            New-Item -ItemType Directory -Path 'nested tests' | Out-Null
+            [IO.File]::WriteAllLines((Join-Path $sample 'nested tests/extra.vibe'), @('use "snapshot_math"','test "registry snapshot":','    set result to product with 5, 5','    assert equals result, 25'))
+            $result = & $azra test '.'
+        } finally { $env:AZRA_REGISTRY = $previousRegistry }
         if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'test files: 2 passed, 0 failed, 0 discovery errors') {
             throw "The installed compiler could not run a project test: $result"
         }

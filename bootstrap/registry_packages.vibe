@@ -1,0 +1,187 @@
+note: Native offline registry version selection and lock resolution.
+
+define reg_parts with version:
+    set pieces to split version by "."
+    if length of pieces not_equals 3:
+        give back nothing
+    set numbers to empty list
+    for each piece in pieces:
+        set size to length of piece
+        if size less_than 1 or size greater_than 6:
+            give back nothing
+        if size greater_than 1 and piece starts with "0":
+            give back nothing
+        set alphabet to "0123456789"
+        for each c in split piece by "":
+            set digit to alphabet contains c
+            if digit equals false:
+                give back nothing
+        set numeric to parse json piece
+        add numeric to numbers
+    give back numbers
+
+define reg_compare with a, b:
+    repeat with idx from 1 to 3 by 1:
+        set av to item idx of a
+        set bv to item idx of b
+        if av greater_than bv:
+            give back 1
+        if av less_than bv:
+            give back -1
+    give back 0
+
+define reg_parse_requirement with req:
+    set result to empty map
+    if req equals "*":
+        set key "mode" of result to "*"
+        give back result
+    set mode to "="
+    set rest to req
+    set chars to split req by ""
+    if length of chars greater_than 0:
+        set first_char to item 1 of chars
+        if first_char equals "^" or first_char equals "~" or first_char equals "=":
+            set mode to first_char
+            set rest_chars to empty list
+            repeat with idx from 2 to length of chars by 1:
+                add item idx of chars to rest_chars
+            set rest to join rest_chars with ""
+    set numbers to reg_parts with rest
+    if numbers equals nothing:
+        error "invalid registry version: " + req + " (use *, X.Y.Z, =X.Y.Z, ^X.Y.Z or ~X.Y.Z)"
+    set key "mode" of result to mode
+    set key "numbers" of result to numbers
+    give back result
+
+define reg_requirement with alias, raw:
+    set value to lp_string with raw, "registry version for " + alias
+    set requirement to reg_parse_requirement with value
+    give back requirement
+
+define reg_matches with requirement, candidate:
+    set mode to key "mode" of requirement
+    if mode equals "*":
+        give back true
+    set wanted to key "numbers" of requirement
+    set order to reg_compare with candidate, wanted
+    if mode equals "=":
+        give back order equals 0
+    if order less_than 0:
+        give back false
+    set major_w to item 1 of wanted
+    set major_c to item 1 of candidate
+    set minor_w to item 2 of wanted
+    set minor_c to item 2 of candidate
+    if major_w not_equals major_c:
+        give back false
+    if mode equals "~":
+        give back minor_w equals minor_c
+    if major_w greater_than 0:
+        give back true
+    if minor_w not_equals minor_c:
+        give back false
+    if minor_w greater_than 0:
+        give back true
+    give back order equals 0
+
+define reg_root with owner:
+    set override_root to registry_home with
+    if override_root not_equals "":
+        set cleaned to normalize_path with override_root
+        set absolute to path_is_absolute with cleaned
+        if absolute equals false:
+            error "AZRA_REGISTRY must be an absolute directory path"
+        give back cleaned
+    give back module_file with owner, ".azra/registry"
+
+define reg_lock_fields with owner, alias:
+    set lock_path to module_file with owner, "azra.lock"
+    if file exists lock_path:
+        set raw to read file lock_path
+        set raw to replace "\r\n" with "\n" in raw
+        set current to empty map
+        for each raw_line in split raw by "\n":
+            set line to trim of raw_line
+            if line equals "" or line starts with "#":
+                skip next
+            if line equals "[[package]]":
+                if current has key "name":
+                    set name to lp_string with key "name" of current, "locked name"
+                    if name equals alias:
+                        give back current
+                set current to empty map
+                skip next
+            set field to lp_line_value with line
+            set key key "key" of field of current to key "value" of field
+        if current has key "name":
+            set name to lp_string with key "name" of current, "locked name"
+            if name equals alias:
+                give back current
+    give back nothing
+
+define reg_location with root, alias, version:
+    set repo_path to module_file with root, alias
+    give back module_file with repo_path, version
+
+define reg_locked_package with owner, alias, requirement:
+    set fields to reg_lock_fields with owner, alias
+    if fields equals nothing:
+        give back nothing
+    set origin to lp_string with key "source" of fields, "lockfile source"
+    if origin not_equals "native-registry":
+        give back nothing
+    set version to lp_string with key "version" of fields, "locked version"
+    set numbers to reg_parts with version
+    if numbers equals nothing:
+        error "invalid locked registry version for " + alias
+    set usable to reg_matches with requirement, numbers
+    if usable equals false:
+        give back nothing
+    set root to reg_root with owner
+    set directory to reg_location with root, alias, version
+    set location to module_file with directory, "azra.toml"
+    if file exists location:
+        set result to empty map
+        set key "directory" of result to directory
+        set key "version" of result to version
+        give back result
+    error "locked package is absent from the offline registry: " + alias + "@" + version
+
+define reg_select with owner, alias, requirement:
+    set root to reg_root with owner
+    set folder to module_file with root, alias
+    set is_dir to test_is_dir with folder
+    if is_dir equals false:
+        error "no matching offline package: " + alias
+    set entries to test_directory_entries with folder
+    if entries equals nothing:
+        error "could not list offline package versions: " + alias
+    set best to nothing
+    set best_version to ""
+    for each entry in entries:
+        if entry starts with "/":
+            set parts to split entry by "/"
+            set version to item 2 of parts
+            set numbers to reg_parts with version
+            if numbers equals nothing:
+                skip next
+            set matches to reg_matches with requirement, numbers
+            if matches equals false:
+                skip next
+            set child to module_file with folder, version
+            set manifest_path to module_file with child, "azra.toml"
+            if file exists manifest_path:
+                set better to true
+                if best not_equals nothing:
+                    set order to reg_compare with numbers, best
+                    set better to order greater_than 0
+                if better equals true:
+                    set best to numbers
+                    set best_version to version
+    if best_version equals "":
+        error "no matching offline package: " + alias
+    set result to empty map
+    set directory to module_file with folder, best_version
+    set key "directory" of result to directory
+    set key "version" of result to best_version
+    give back result

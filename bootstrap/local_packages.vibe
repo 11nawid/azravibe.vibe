@@ -133,9 +133,18 @@ define lp_resolve_package with base, spec:
     set project to lp_read with manifest_path
     set deps to key "dependencies" of project
     if deps has key alias:
-        set path to lp_dep_path with alias, key alias of deps
+        set raw to key alias of deps
         set owner to dir_of with manifest_path
-        set package_dir to module_file with owner, path
+        set kind to trim of raw
+        if kind starts with "\{":
+            set path to lp_dep_path with alias, raw
+            set package_dir to module_file with owner, path
+        otherwise:
+            set requirement to reg_requirement with alias, raw
+            set installed to reg_locked_package with owner, alias, requirement
+            if installed equals nothing:
+                error "registry package is not locked; run azra pkg install: " + alias
+            set package_dir to key "directory" of installed
         set package_manifest to module_file with package_dir, "azra.toml"
         set metadata to lp_read with package_manifest
         set fields to key "package" of metadata

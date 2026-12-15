@@ -35,6 +35,11 @@ set h_test_is_dir to 0
 set h_test_entries to 0
 set h_test_path_less to 0
 set h_test_run_file to 0
+set h_registry_home to 0
+set h_registry_mkdir to 0
+set h_registry_copy to 0
+set h_registry_move to 0
+set h_registry_nonce to 0
 set h_repl_line to 0
 set h_repl_prompt to 0
 set h_error to 0
@@ -76,6 +81,11 @@ define vm_init_names:
     set h_test_entries to host_lit with "test_directory_entries"
     set h_test_path_less to host_lit with "test_path_less"
     set h_test_run_file to host_lit with "test_run_file_child"
+    set h_registry_home to host_lit with "registry_home"
+    set h_registry_mkdir to host_lit with "registry_mkdir"
+    set h_registry_copy to host_lit with "registry_copy"
+    set h_registry_move to host_lit with "registry_move"
+    set h_registry_nonce to host_lit with "registry_nonce"
     set h_repl_line to host_lit with "repl_readline"
     set h_repl_prompt to host_lit with "repl_prompt"
     set h_error to host_lit with "error"
