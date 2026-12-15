@@ -28,6 +28,7 @@ Invoke-Gate 'test_native_json.ps1' @('-Native',$Compiler)
 Invoke-Gate 'test_native_project_tests.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_project_init.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_local_packages.ps1' @('-Compiler',$Compiler)
+Invoke-Gate 'test_native_repl.ps1' @('-Compiler',$Compiler)
 $previousPath = $env:PATH
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"

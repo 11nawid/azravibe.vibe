@@ -7,6 +7,7 @@ use "fmt.vibe"
 use "project_tests.vibe"
 use "project_init.vibe"
 use "project_packages.vibe"
+use "repl.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
@@ -14,6 +15,7 @@ define print_help:
     say "  azra build FILE [--out PATH]  build a native Windows executable"
     say "  azra run FILE                 compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
+    say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
     say "  azra test [FILE]              run project tests or the bootstrap fixtures"
@@ -149,6 +151,11 @@ define main with argv:
         give back 0
     if command equals "fmt":
         set ignored_result to cli_format with argv
+        give back 0
+    if command equals "repl":
+        if count not_equals 1:
+            error "usage: azra repl"
+        run_repl with
         give back 0
     if command equals "eval":
         if count not_equals 2:

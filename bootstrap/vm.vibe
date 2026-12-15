@@ -34,6 +34,12 @@ note: during large compilations on the native runtime. Stores write to the
 note: current map (shadowing), loads walk the chain, and list or map values
 note: stay shared by reference, matching the old copy semantics for programs.
 
+define vm_fail with st, message:
+    if key "recover" of st equals true:
+        set key "failure" of st to message
+        give back nothing
+    error message
+
 define binary with st, op:
     set b to pop_from with st
     set a to pop_from with st
@@ -45,8 +51,14 @@ define binary with st, op:
     if op equals "mul":
         set result to a * b
     if op equals "div":
+        if b equals 0:
+            vm_fail with st, "division by zero"
+            give back nothing
         set result to a / b
     if op equals "mod":
+        if b equals 0:
+            vm_fail with st, "modulo by zero"
+            give back nothing
         set result to a modulo b
     if op equals "eq":
         set result to a equals b
@@ -188,18 +200,30 @@ define builtin_call with st, name, args:
         push_to with st, random decimal
         give back nothing
     if name equals "error":
-        set ignored_result to error with first
+        vm_fail with st, first
         give back nothing
 
-    error "unknown builtin: " + name
+    vm_fail with st, "unknown builtin: " + name
+    give back nothing
 
-define execute with code:
+define vm_session with recover:
     set st to empty map
-    set key "stack" of st to empty list
     set key "env" of st to empty map
     set key "funcs" of st to empty map
+    set key "recover" of st to recover
+    give back st
+
+define execute with code:
+    set st to vm_session with false
+    give back execute_at with code, st, 1
+
+define execute_at with code, st, start:
+    set root_env to key "env" of st
+    set recover to key "recover" of st
+    set key "failure" of st to ""
+    set key "stack" of st to empty list
     set key "frames" of st to empty list
-    set pc to 1
+    set pc to start
     while pc less_than= length of code:
         set ins to item pc of code
         set op to key "op" of ins
@@ -246,6 +270,9 @@ define execute with code:
             skip next
         if op equals "add" or op equals "sub" or op equals "mul" or op equals "div" or op equals "mod" or op equals "eq" or op equals "neq" or op equals "lt" or op equals "lte" or op equals "gt" or op equals "gte" or op equals "and" or op equals "or" or op equals "contains" or op equals "startswith":
             binary with st, op
+            if recover equals true:
+                if key "failure" of st not_equals "":
+                    stop loop
             add 1 to pc
             skip next
         if op equals "not":
@@ -379,7 +406,8 @@ define execute with code:
                 set params to key "params" of fn
                 set param_count to length of params
                 if cnt not_equals param_count:
-                    error "wrong number of arguments for " + name
+                    vm_fail with st, "wrong number of arguments for " + name
+                    stop loop
                 set frames to key "frames" of st
                 set frame to empty map
                 set oldenv to key "env" of st
@@ -402,6 +430,9 @@ define execute with code:
             builtin_call with st, name, ordered
             list_free with ordered
             list_free with popped
+            if recover equals true:
+                if key "failure" of st not_equals "":
+                    stop loop
             add 1 to pc
             skip next
         if op equals "ret":
@@ -430,4 +461,6 @@ define execute with code:
 
         add 1 to pc
 
+    if recover equals true:
+        set key "env" of st to root_env
     give back st

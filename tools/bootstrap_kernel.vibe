@@ -166,6 +166,7 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/project_tests.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_init.vibe"
     set cli_source to cli_source + source_without_uses with "tools/project_packages.vibe"
+    set cli_source to cli_source + source_without_uses with "tools/repl.vibe"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
     set cli_code to compile_source with cli_source
@@ -252,8 +253,8 @@ define native_rebuild_driver:
 
     note: the CLI bytecode interns call names into the .idata string pool, while
     note: vm_init_names binds them to .text literals. Rebind them to the CLI pool.
-    set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "create_new_text", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args", "error", "host_exit", "env_free", "list_free"
-    set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "create_new_text_file", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv", "error", "host_exit", "env_free", "list_free"
+    set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "create_new_text", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args", "repl_line", "repl_prompt", "error", "host_exit", "env_free", "list_free"
+    set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "create_new_text_file", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv", "repl_readline", "repl_prompt", "error", "host_exit", "env_free", "list_free"
     say "Preparing builtin relocation entries"
     set fix_src to "\ndefine vm_fix_names:\n"
     repeat with fi from 1 to length of fix_vars:

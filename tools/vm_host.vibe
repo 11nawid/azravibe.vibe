@@ -267,6 +267,56 @@ define vm_cli_args:
     set ignored_result to LocalFree with windows_argv
     give back args
 
+define host_repl_prompt with prompt_ptr:
+    set prompt_len to host_strlen2 with prompt_ptr
+    set std_out to GetStdHandle with -11
+    set ignored_result to WriteFile with std_out, prompt_ptr, prompt_len, SCRATCH, 0
+    give back 0
+
+define host_repl_line:
+    set std_in to GetStdHandle with -10
+    if std_in equals -1:
+        give back 0
+    if std_in equals 0:
+        give back 0
+    set byte_box to host_new with 16
+    set got_box to byte_box + 8
+    set result_ptr to host_new with 8193
+    set used to 0
+    set overflow to 0
+    while 1 equals 1:
+        set ignored_result to host_poke with got_box, 0
+        set success to ReadFile with std_in, byte_box, 1, got_box, 0
+        set bytes_read to host_peek with got_box
+        if success equals 0:
+            if used equals 0:
+                give back 0
+            stop loop
+        if bytes_read equals 0:
+            if used equals 0:
+                give back 0
+            stop loop
+        set ch to host_byte with byte_box
+        if ch equals 10:
+            stop loop
+        if ch equals 26:
+            if used equals 0:
+                give back 0
+        if ch equals 13:
+            skip next
+        if ch equals 0:
+            set overflow to 1
+            skip next
+        if used greater_than= 8192:
+            set overflow to 1
+            skip next
+        set ignored_result to host_poke_byte with result_ptr + used, ch
+        add 1 to used
+    if overflow equals 1:
+        give back -1
+    set ignored_result to host_poke_byte with result_ptr + used, 0
+    give back result_ptr
+
 define host_exit with code:
     set ignored_result to ExitProcess with code
     give back 0

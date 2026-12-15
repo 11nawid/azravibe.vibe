@@ -1,0 +1,130 @@
+note: Native interactive prompt. All session logic is written in Azravibe.
+use "../bootstrap/loader.vibe"
+use "../bootstrap/vm.vibe"
+
+define repl_help:
+    say "Type Azravibe statements, such as set x to 2, then say x."
+    say "Finish an indented block with a blank line."
+    say ":help, :vars, :reset, :cancel, :quit (or leave azra)"
+    give back 0
+
+define repl_validate with source:
+    set raw_lines to tokenize_source with source
+    for each parsed in raw_lines:
+        set words to key "words" of parsed
+        if length of words equals 0:
+            skip next
+        set verb to item 1 of words
+        if verb equals "use":
+            give back "imports are not yet supported in the native REPL; use azra run FILE"
+        if verb equals "set":
+            set at to find_to with words
+            if at less_than 3:
+                give back "expected a target and to in assignment"
+            if at greater_than= length of words:
+                give back "expected a value after to in assignment"
+        set needs_value to verb equals "say" or verb equals "define"
+        if needs_value equals true and length of words less_than 2:
+            give back "incomplete " + verb + " statement"
+    give back ""
+
+define repl_append with program, chunk:
+    set offset to length of program
+    for each ins in chunk:
+        set op to key "op" of ins
+        if op equals "jf" or op equals "jmp":
+            set address to key "arg" of ins
+            set key "arg" of ins to offset + address
+        if op equals "funcdef":
+            set address to key "addr" of ins
+            set key "addr" of ins to offset + address
+        add ins to program
+    give back offset + 1
+
+define repl_evaluate with program, session, source:
+    set diagnostic to repl_validate with source
+    if diagnostic not_equals "":
+        say "error:", diagnostic
+        give back 0
+    set chunk to compile_source with source
+    if length of program + length of chunk greater_than 100000:
+        say "error: session code limit reached; use :reset"
+        give back 0
+    set start to repl_append with program, chunk
+    set ignored_result to execute_at with program, session, start
+    set failure to key "failure" of session
+    if failure not_equals "":
+        say "error:", failure
+    give back 0
+
+define repl_vars with session:
+    set env to key "env" of session
+    set count to 0
+    for each symbol in keys of env:
+        if symbol starts with "__":
+            skip next
+        say symbol, "=", key symbol of env
+        add 1 to count
+    if count equals 0:
+        say "no variables"
+    give back 0
+
+define run_repl:
+    say "Azravibe native REPL. Type :help for commands."
+    set program to empty list
+    set session to vm_session with true
+    set pending to ""
+    while true equals true:
+        if pending equals "":
+            set ignored_result to repl_prompt with "azra> "
+        otherwise:
+            set ignored_result to repl_prompt with "... "
+        set input_line to repl_readline with
+        if input_line equals nothing:
+            if pending not_equals "":
+                say "discarded unfinished block"
+            stop loop
+        if input_line equals -1:
+            say "error: input line was too long or contained a NUL byte"
+            set pending to ""
+            skip next
+        set clean to trim of input_line
+        if clean equals ":quit" or clean equals "leave azra":
+            stop loop
+        if clean equals ":cancel":
+            set pending to ""
+            skip next
+        if pending not_equals "":
+            if clean equals "":
+                set ignored_result to repl_evaluate with program, session, pending
+                set pending to ""
+            otherwise:
+                if length of pending + length of input_line greater_than 65536:
+                    say "error: block too large; input discarded"
+                    set pending to ""
+                otherwise:
+                    set pending to pending + input_line + "\n"
+            skip next
+        if clean equals "":
+            skip next
+        if clean equals ":help":
+            repl_help with
+            skip next
+        if clean equals ":vars":
+            repl_vars with session
+            skip next
+        if clean equals ":reset":
+            set program to empty list
+            set session to vm_session with true
+            say "session reset"
+            skip next
+        if clean starts with ":":
+            say "unknown REPL command; try :help"
+            skip next
+        set chars to split clean by ""
+        set tail to last item of chars
+        if tail equals ":":
+            set pending to input_line + "\n"
+            skip next
+        set ignored_result to repl_evaluate with program, session, input_line
+    give back 0

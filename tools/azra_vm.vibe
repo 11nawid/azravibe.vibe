@@ -166,6 +166,18 @@ define vm_call_builtin with h, n:
         give back vm_num with a
     if h equals h_cli_args:
         give back vm_cli_args with
+    if h equals h_repl_line:
+        set input_ptr to host_repl_line with
+        if input_ptr equals 0:
+            give back vm_null with
+        if input_ptr equals -1:
+            give back vm_num with -1
+        give back vm_str with input_ptr
+    if h equals h_repl_prompt:
+        set prompt_value to host_peek with ARG_BASE
+        set prompt_ptr to vm_payload with prompt_value
+        set ignored_result to host_repl_prompt with prompt_ptr
+        give back vm_null with
     if h equals h_error:
         if n greater_than 0:
             set v to host_peek with ARG_BASE

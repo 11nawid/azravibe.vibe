@@ -60,7 +60,11 @@ try {
     } finally {
         Pop-Location
     }
-    Write-Output "Fresh preview install, project test, run, and standalone build passed: $version"
+    $prompt = @('set stored to 20', 'say stored + 22', ':quit') | & $azra repl
+    if ($LASTEXITCODE -ne 0 -or ($prompt -join [Environment]::NewLine) -notmatch 'azra> 42') {
+        throw "The installed compiler could not run a stateful REPL session: $prompt"
+    }
+    Write-Output "Fresh install, project test, run, standalone build, and REPL passed: $version"
 } finally {
     $env:PATH = $previousPath
 }
