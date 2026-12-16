@@ -541,6 +541,8 @@ define vm_execute:
                     set ignored_result to vm_push_bool with arg
                 otherwise:
                     set ignored_result to vm_push_num with arg
+            add 1 to vm_pc
+            skip next
         if op equals 2:
             set v to vm_env_get with STR_POOL_VA + arg
             if v equals 0:
@@ -556,9 +558,13 @@ define vm_execute:
                     skip next
                 set v to vm_null with
             set ignored_result to vm_push with v
+            add 1 to vm_pc
+            skip next
         if op equals 3:
             set v to vm_pop
             set ignored_result to vm_env_set with STR_POOL_VA + arg, v
+            add 1 to vm_pc
+            skip next
         if op equals 4:
             set b to vm_pop
             set a to vm_pop
@@ -577,56 +583,78 @@ define vm_execute:
             otherwise:
                 set r to vm_bnum with a, b, op
                 set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 5:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bnum with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 6:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bnum with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 7:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bnum with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 8:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bnum with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 9:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 10:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 11:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 12:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 13:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 14:
             set b to vm_pop
             set a to vm_pop
             set r to vm_bcmp with a, b, op
             set ignored_result to vm_push with r
+            add 1 to vm_pc
+            skip next
         if op equals 15:
             set v to vm_pop
             set t to vm_tag with v
@@ -636,6 +664,8 @@ define vm_execute:
                 set ignored_result to vm_push_bool with 0
             otherwise:
                 set ignored_result to vm_push_bool with 1
+            add 1 to vm_pc
+            skip next
         if op equals 16:
             set v to vm_pop
             set t to vm_tag with v
@@ -652,6 +682,8 @@ define vm_execute:
                 set ignored_result to vm_push with vm_new with 6, bits
             otherwise:
                 set ignored_result to vm_push with v
+            add 1 to vm_pc
+            skip next
         if op equals 17:
             set v to vm_pop
             set t to vm_tag with v
@@ -662,8 +694,12 @@ define vm_execute:
                     skip next
             add 1 to vm_pc
             skip next
+            add 1 to vm_pc
+            skip next
         if op equals 18:
             set vm_pc to arg
+            skip next
+            add 1 to vm_pc
             skip next
         if op equals 19:
             set v to vm_pop
@@ -709,6 +745,8 @@ define vm_execute:
                     set s to vm_to_string with v
                     set cur to host_str_concat with cur, s
                     set ignored_result to vm_env_set with sym, vm_str with cur
+            add 1 to vm_pc
+            skip next
         if op equals 20:
             set idx to vm_pop
             set lst to vm_pop
@@ -771,14 +809,20 @@ define vm_execute:
                 set ignored_result to host_poke with lp + 8 + i * 8, v
             set ignored_result to host_poke with lp, cnt
             set ignored_result to vm_push with out
+            add 1 to vm_pc
+            skip next
         if op equals 23:
             set v to vm_pop
             set ignored_result to vm_print with v
+            add 1 to vm_pc
+            skip next
         if op equals 24:
             set pp_va to 0
             if params greater_than 0:
                 set pp_va to PARAM_POOL_VA + params - 1
             set ignored_result to vm_func_set with STR_POOL_VA + arg, addr, pp_va
+            add 1 to vm_pc
+            skip next
         if op equals 25:
             set k to vm_pop
             set m to vm_pop
@@ -802,6 +846,8 @@ define vm_execute:
                 set ignored_result to host_poke with at, kh
                 set ignored_result to host_poke with at + 8, v
                 set ignored_result to host_poke with mp, cnt + 1
+            add 1 to vm_pc
+            skip next
         if op equals 26:
             set sym to STR_POOL_VA + arg
             set i to cnt
