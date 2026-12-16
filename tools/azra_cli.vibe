@@ -9,12 +9,14 @@ use "project_init.vibe"
 use "project_packages.vibe"
 use "repl.vibe"
 use "event_run.vibe"
+use "gui_launch.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
     say "  azra run FILE [--vm] [--trigger EVENT] [--ticks N]  compile and execute a .vibe program"
+    say "  azra gui-native FILE [--title T] [--width W] [--height H]  open a Win32 window"
     say "  azra check FILE               check a .vibe program"
     say "  azra check --source FILE SNAPSHOT  check an editor buffer without overwriting FILE"
     say "  azra repl                     open the interactive prompt"
@@ -382,6 +384,8 @@ define main with argv:
             error "usage: azra run FILE [--vm] [--trigger EVENT] [--ticks N]"
         cli_run with path, triggers, use_vm, ticks
         give back 0
+    if command equals "gui-native":
+        give back gui_cli_run with argv
     if command equals "build":
         set ignored_result to cli_build_args with argv
         give back 0

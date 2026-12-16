@@ -61,6 +61,8 @@ define vm_print with v:
     set ignored_result to host_say with h
 
 define vm_call_builtin with h, n:
+    if h equals h_win_gui:
+        give back vm_gui_call with n
     if h equals h_length:
         give back vm_length with ARG_BASE, n
     if h equals h_item:

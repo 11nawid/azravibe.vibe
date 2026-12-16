@@ -113,6 +113,7 @@ jobs:
           $guiBin = Join-Path $env:RUNNER_TEMP 'Azravibe GUI smoke'
           $guiCompiler = .\preview\install-native-preview.ps1 -InstallDir $guiBin
           .\tools\test_windows_native_gui_text.ps1 -Compiler $guiCompiler
+          .\tools\test_windows_gui_launcher.ps1 -Compiler $guiCompiler
       - name: Check VS Code Run with the self-hosted compiler
         shell: pwsh
         run: |

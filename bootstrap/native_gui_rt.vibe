@@ -177,14 +177,15 @@ define rt_push_rip_load with code, rva:
     w64_load_rip_rax with code, rva
     emit_byte with code, 80
 
-define emit_gui_init with code, data_rva, iat_map, wndproc_rva:
+define emit_gui_init with code, data_rva, iat_map, wndproc_rva, raw_title:
     set sc to data_rva + 168
     note: Stack has title[addr,len], width, height
     emit_byte with code, 88
     w64_store_rip_rax with code, sc + 16
     emit_byte with code, 88
     w64_store_rip_rax with code, sc + 8
-    emit_byte with code, 88
+    if raw_title equals false:
+        emit_byte with code, 88
     emit_byte with code, 88
     w64_store_rip_rax with code, sc
 

@@ -291,8 +291,59 @@ define builtin_call with st, name, args:
         vm_fail with st, first
         give back nothing
 
+    if key "gui" of st equals true:
+        set handled to vm_gui_operation with st, name, args
+        if handled equals true:
+            give back nothing
     vm_fail with st, "unknown builtin: " + name
     give back nothing
+
+define vm_gui_operation with st, name, args:
+    set n to length of args
+    if name equals "__azra_gui_next":
+        set kind to __azra_win_gui with 7
+        set event to empty map
+        set key "type" of event to kind
+        set key "id" of event to 0
+        set key "text" of event to "closed"
+        if kind equals 1:
+            set id to __azra_win_gui with 8
+            set text to __azra_win_gui with 5, id
+            set key "id" of event to id
+            set key "text" of event to text
+        push_to with st, event
+        give back true
+    if name equals "gui_label" or name equals "gui_button" or name equals "gui_input" or name equals "gui_edit":
+        if n not_equals 5:
+            vm_fail with st, "expected a caption, x, y, width and height"
+            give back true
+        set op to 2
+        if name equals "gui_button":
+            set op to 3
+        if name equals "gui_input" or name equals "gui_edit":
+            set op to 4
+        set control to __azra_win_gui with op, item 1 of args, item 2 of args, item 3 of args, item 4 of args, item 5 of args
+        if control equals 0:
+            vm_fail with st, "could not create a Windows control"
+            give back true
+        push_to with st, control
+        give back true
+    if name equals "gui_get_text":
+        push_to with st, __azra_win_gui with 5, item 1 of args
+        give back true
+    if name equals "gui_set_text":
+        push_to with st, __azra_win_gui with 6, item 1 of args, item 2 of args
+        give back true
+    if name equals "gui_close":
+        push_to with st, __azra_win_gui with 9
+        give back true
+    if name equals "gui_message":
+        set title to "Azravibe"
+        if n greater_than 1:
+            set title to item 2 of args
+        push_to with st, __azra_win_gui with 10, item 1 of args, title
+        give back true
+    give back false
 
 define vm_session with recover:
     set st to empty map

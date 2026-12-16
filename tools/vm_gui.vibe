@@ -1,0 +1,119 @@
+note: Win32 adapter for the self-hosted CLI's GUI mode.
+note: This file runs in the numeric VM host, so strings are pointers.
+note: Keep branches separate: the machine-code emitter does not lower boolean and/or.
+set vm_gui_hwnd to 0
+set vm_gui_next_id to 100
+set vm_gui_last_id to 0
+set vm_gui_buffer to 0
+
+define gui_arg with i:
+    set val to host_peek with ARG_BASE + i * 8
+    give back vm_payload with val
+
+define gui_text with hwnd:
+    if hwnd equals 0:
+        give back vm_str with host_lit with ""
+    if vm_gui_buffer equals 0:
+        set vm_gui_buffer to host_new with 8192
+    set count to GetWindowTextA with hwnd, vm_gui_buffer, 8192
+    set out to host_new with count + 16
+    set ignored to host_copy with out, vm_gui_buffer, count
+    set ignored to host_poke_byte with out + count, 0
+    give back vm_str with out
+
+define vm_gui_call with n:
+    if n less_than 1:
+        give back vm_null with
+    set first to host_peek with ARG_BASE
+    set kind to vm_tag with first
+    if kind not_equals 0:
+        give back vm_null with
+    set op to vm_payload with first
+    if op equals 1:
+        if n not_equals 4:
+            give back vm_num with 0
+        if vm_gui_hwnd not_equals 0:
+            give back vm_num with 0
+        set value to host_peek with ARG_BASE + 8
+        set t to vm_tag with value
+        if t not_equals 1:
+            give back vm_num with 0
+        set title to vm_payload with value
+        set w to gui_arg with 2
+        set h to gui_arg with 3
+        set vm_gui_hwnd to gui_host_init with title, w, h
+        give back vm_num with vm_gui_hwnd
+    if vm_gui_hwnd equals 0:
+        give back vm_num with 0
+    if op greater_than= 2:
+        if op less_than= 4:
+            if n not_equals 6:
+                give back vm_num with 0
+            set value to host_peek with ARG_BASE + 8
+            set t to vm_tag with value
+            if t not_equals 1:
+                give back vm_num with 0
+            set caption to vm_payload with value
+            set category to host_lit with "STATIC"
+            set style to 1342177280
+            if op equals 3:
+                set category to host_lit with "BUTTON"
+                set style to 1342242816
+            if op equals 4:
+                set category to host_lit with "EDIT"
+                set style to 1350631552
+            set x to gui_arg with 2
+            set y to gui_arg with 3
+            set w to gui_arg with 4
+            set h to gui_arg with 5
+            add 1 to vm_gui_next_id
+            set child to CreateWindowExA with 0, category, caption, style, x, y, w, h, vm_gui_hwnd, vm_gui_next_id, 0, 0
+            if child equals 0:
+                give back vm_num with 0
+            give back vm_num with vm_gui_next_id
+    if op greater_than= 5:
+        if op less_than= 6:
+            if n less_than 2:
+                give back vm_null with
+            set id to gui_arg with 1
+            set child to GetDlgItem with vm_gui_hwnd, id
+            if op equals 5:
+                give back gui_text with child
+            if n equals 3:
+                set value to host_peek with ARG_BASE + 16
+                set t to vm_tag with value
+                if t equals 1:
+                    set caption to vm_payload with value
+                    set ignored to SetWindowTextA with child, caption
+            give back vm_null with
+    if op equals 7:
+        set ev to 0
+        while true:
+            set ev to gui_poll with
+            if ev equals 1:
+                stop loop
+            if ev equals 3:
+                stop loop
+            set ignored to Sleep with 10
+        set vm_gui_last_id to 0
+        if ev equals 1:
+            set vm_gui_last_id to gui_event_id with
+        give back vm_num with ev
+    if op equals 8:
+        give back vm_num with vm_gui_last_id
+    if op equals 9:
+        set ignored to PostMessageA with vm_gui_hwnd, 16, 0, 0
+        give back vm_null with
+    if op equals 10:
+        if n not_equals 3:
+            give back vm_null with
+        set bodyval to host_peek with ARG_BASE + 8
+        set titleval to host_peek with ARG_BASE + 16
+        set bt to vm_tag with bodyval
+        set tt to vm_tag with titleval
+        if bt equals 1:
+            if tt equals 1:
+                set body to vm_payload with bodyval
+                set title to vm_payload with titleval
+                set ignored to MessageBoxA with vm_gui_hwnd, body, title, 0
+    give back vm_null with

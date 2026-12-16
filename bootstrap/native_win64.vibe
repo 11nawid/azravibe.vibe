@@ -41,6 +41,21 @@ define emit_win64_call_via_slots with code, iat_rva, nargs, arg_types, scratch_r
         w64_store_rip_rax with code, scratch_rva + k1 * 8
         subtract 1 from k
 
+    note: Expression operands may leave RSP eight bytes off ABI alignment.
+    note: Reserve fresh shadow/argument space and preserve the exact VM stack.
+    emit_byte with code, 72
+    emit_byte with code, 137
+    emit_byte with code, 224
+    emit_byte with code, 72
+    emit_byte with code, 131
+    emit_byte with code, 228
+    emit_byte with code, 240
+    emit_byte with code, 72
+    emit_byte with code, 129
+    emit_byte with code, 236
+    emit_dword with code, 128
+    w64_store_rsp_rax with code, 112
+
     set k to 5
     while k less_than= nargs:
         set k1 to k - 1
@@ -71,6 +86,11 @@ define emit_win64_call_via_slots with code, iat_rva, nargs, arg_types, scratch_r
         emit_byte with code, 193
 
     emit_rip_call with code, iat_rva
+    emit_byte with code, 72
+    emit_byte with code, 139
+    emit_byte with code, 100
+    emit_byte with code, 36
+    emit_byte with code, 112
     emit_byte with code, 80
 
 define emit_rel_call with code, target_rva:

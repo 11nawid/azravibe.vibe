@@ -1,0 +1,60 @@
+note: Interpret Windows GUI apps with the self-hosted VM and native controls.
+define gui_cli_dimension with raw, fallback:
+    set sign to 1
+    set digits to raw
+    if raw starts with "-" or raw starts with "+":
+        set chars to split raw by ""
+        remove item 1 from chars
+        set digits to join chars with ""
+        if raw starts with "-":
+            set sign to -1
+    set cap to 2147483647
+    if sign equals -1:
+        add 1 to cap
+    set value to event_uint with digits, cap
+    if value less_than 0:
+        give back fallback
+    give back value * sign
+
+define gui_cli_run with argv:
+    set path to ""
+    set seen_path to false
+    set title to "Azravibe App"
+    set width to 480
+    set height to 320
+    set index to 2
+    while index less_than= length of argv:
+        set arg to item index of argv
+        add 1 to index
+        if arg equals "--title" or arg equals "--width" or arg equals "--height":
+            if index less_than= length of argv:
+                set value to item index of argv
+                if arg equals "--title":
+                    set title to value
+                if arg equals "--width":
+                    set width to gui_cli_dimension with value, width
+                if arg equals "--height":
+                    set height to gui_cli_dimension with value, height
+                add 1 to index
+            skip next
+        if arg starts with "-":
+            say "error: unknown option " + arg
+            host_exit with 2
+        if seen_path equals true:
+            say "error: unexpected argument " + arg
+            host_exit with 2
+        set path to arg
+        set seen_path to true
+    if seen_path equals false:
+        say "error: azra gui-native requires an app file"
+        host_exit with 2
+    set source to cli_read_source with path
+    set code to event_compile_gui with source, path, "__azra_gui_next"
+    set opened to __azra_win_gui with 1, title, width, height
+    if opened equals 0:
+        error "could not open the Windows GUI window"
+    set session to vm_session with false
+    set key "gui" of session to true
+    set key "trace" of session to true
+    execute_at with code, session, 1
+    give back 0
