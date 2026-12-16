@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { dirname, join, resolve } = require('node:path');
@@ -12,18 +12,41 @@ const folder = mkdtempSync(join(tmpdir(), 'Azravibe editor test '));
 const file = join(folder, 'hello from editor.vibe');
 writeFileSync(file, 'say 42\n');
 
-async function check(clientPresent, supportsLsp) {
+async function check(clientPresent, supportsLsp, trusted = true) {
   const registered = new Map();
   const context = { subscriptions: [] };
   let runTask;
   let lspStarts = 0;
+  let diagnostics = [];
+  let save;
+  let change;
+  let checks = 0;
+  const doc = {
+    uri: { scheme: 'file', toString: () => file }, fileName: file, languageId: 'vibe',
+    lineCount: 2, version: 1, isDirty: false, lineAt: (line) => ({ range: { line } }),
+  };
   const vscode = {
     workspace: {
-      getConfiguration: () => ({ get: () => compiler }),
+      isTrusted: trusted,
+      getConfiguration: () => ({ get: (name, fallback) => name === 'executable' ? compiler : fallback }),
+      onDidSaveTextDocument: (handler) => { save = handler; },
+      onDidChangeTextDocument: (handler) => { change = handler; },
+      onDidCloseTextDocument() {},
+      onDidChangeConfiguration() {},
       getWorkspaceFolder: () => undefined,
       createFileSystemWatcher: () => ({ dispose() {} }),
     },
-    window: { activeTextEditor: { document: { languageId: 'vibe', uri: { scheme: 'file' }, fileName: file } } },
+    window: { activeTextEditor: { document: doc }, onDidChangeActiveTextEditor() {} },
+    languages: { createDiagnosticCollection: () => ({
+      set: (_uri, entries) => { diagnostics = entries; },
+      delete: () => { diagnostics = []; },
+      clear: () => { diagnostics = []; },
+      dispose() {},
+    }) },
+    DiagnosticSeverity: { Error: 0 },
+    Diagnostic: class {
+      constructor(range, message, severity) { Object.assign(this, { range, message, severity }); }
+    },
     TaskScope: { Global: 1 },
     ProcessExecution: class {
       constructor(executable, args, options) { Object.assign(this, { executable, args, options }); }
@@ -41,6 +64,14 @@ async function check(clientPresent, supportsLsp) {
     if (id === 'node:child_process') return {
       execFile: (executable, args, _options, done) => {
         assert.equal(executable, compiler);
+        if (args[0] === 'check') {
+          checks++;
+          assert.equal(args[1], file);
+          const result = spawnSync(compiler, args, { encoding: 'utf8' });
+          assert.equal(result.error, undefined);
+          done(result.status ? { code: result.status } : null, result.stdout, result.stderr);
+          return { kill() {} };
+        }
         assert.equal(args.join(), '--help');
         const help = supportsLsp ? '    azra lsp  language server\n' : execFileSync(compiler, args, { encoding: 'utf8' });
         done(null, help);
@@ -57,8 +88,13 @@ async function check(clientPresent, supportsLsp) {
     throw Object.assign(new Error('Not packaged'), { code: 'MODULE_NOT_FOUND' });
   };
   const module = { exports: {} };
-  vm.runInNewContext(source, { require: mockedRequire, module });
+  vm.runInNewContext(source, { require: mockedRequire, module, process });
   module.exports.activate(context);
+  if (!trusted) {
+    assert.equal(registered.size, 0);
+    assert.equal(checks, 0);
+    return;
+  }
   assert.equal(lspStarts, clientPresent && supportsLsp ? 1 : 0);
   await registered.get('azra.runFile')();
   const { executable, args, options } = runTask.execution;
@@ -66,6 +102,28 @@ async function check(clientPresent, supportsLsp) {
   assert.equal(args[1], file);
   assert.equal(options.cwd, dirname(file));
   assert.equal(execFileSync(executable, args, { ...options, encoding: 'utf8' }).trim(), '42');
+  if (!clientPresent || !supportsLsp) {
+    assert.equal(checks, 1);
+    assert.equal(diagnostics.length, 0);
+    writeFileSync(file, 'say 42\nset x to\n');
+    doc.version++;
+    save(doc);
+    assert.equal(diagnostics.length, 1);
+    assert.equal(diagnostics[0].range.line, 1);
+    assert.match(diagnostics[0].message, /expected a value after to/);
+    doc.isDirty = true;
+    change({ document: doc });
+    assert.equal(diagnostics.length, 0);
+    save(doc);
+    assert.equal(checks, 2, 'An unsaved buffer should not run the compiler');
+    doc.isDirty = false;
+    writeFileSync(file, 'say 42\n');
+    save(doc);
+    assert.equal(checks, 3);
+    assert.equal(diagnostics.length, 0);
+  } else {
+    assert.equal(checks, 0, 'The language server owns diagnostics when available');
+  }
   await module.exports.deactivate();
 }
 
@@ -74,7 +132,8 @@ async function check(clientPresent, supportsLsp) {
     await check(false, false);
     await check(true, false);
     await check(true, true);
-    console.log('Azravibe editor: native Run and optional language server checks passed.');
+    await check(true, true, false);
+    console.log('Azravibe editor: native Run, saved-file errors, and optional language server checks passed.');
   } finally {
     rmSync(file);
     require('node:fs').rmdirSync(folder);

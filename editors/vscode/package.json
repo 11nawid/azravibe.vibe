@@ -2,7 +2,7 @@
   "name": "azra-vibe",
   "displayName": "Azravibe (.vibe) Language Support",
   "description": "Syntax highlighting and language-server support for the Azravibe programming language.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "azravibe",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
@@ -15,6 +15,12 @@
   "homepage": "https://azravibe.com/vibe",
   "activationEvents": ["onLanguage:vibe"],
   "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Running or checking Azravibe files requires a trusted workspace."
+    }
+  },
   "contributes": {
     "languages": [
       {
@@ -41,6 +47,11 @@
     "configuration": {
       "title": "Azravibe",
       "properties": {
+        "azra.diagnosticsOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show compiler errors on saved Azravibe files when no language server is available."
+        },
         "azra.executable": {
           "type": "string",
           "default": "azra",

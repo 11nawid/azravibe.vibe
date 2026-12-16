@@ -1,11 +1,86 @@
 const vscode = require('vscode');
 const { execFile } = require('node:child_process');
-const { dirname } = require('node:path');
+const { dirname, normalize, resolve } = require('node:path');
 
 let client;
 let active = false;
 
+function registerSavedFileDiagnostics(context, executable) {
+  const collection = vscode.languages.createDiagnosticCollection('Azravibe');
+  const pending = new Map();
+  let disposed = false;
+  const eligible = (doc) => doc && doc.uri.scheme === 'file' && doc.languageId === 'vibe';
+  const cancel = (doc) => {
+    const key = doc.uri.toString();
+    const previous = pending.get(key);
+    pending.delete(key);
+    if (previous && previous.process) previous.process.kill();
+    collection.delete(doc.uri);
+  };
+  const check = (doc) => {
+    if (!eligible(doc) || disposed) return;
+    cancel(doc);
+    if (!vscode.workspace.isTrusted || doc.isDirty ||
+        !vscode.workspace.getConfiguration('azra', doc.uri).get('diagnosticsOnSave', true)) return;
+    const key = doc.uri.toString();
+    const version = doc.version;
+    const request = {};
+    pending.set(key, request);
+    const file = doc.fileName;
+    request.process = execFile(executable(), ['check', file], {
+      cwd: dirname(file), timeout: 10000, windowsHide: true, maxBuffer: 256 * 1024,
+    }, (error, stdout, stderr) => {
+      if (disposed || pending.get(key) !== request) return;
+      pending.delete(key);
+      if (doc.isClosed || doc.isDirty || doc.version !== version || !error ||
+          typeof error.code !== 'number' || error.killed) return;
+      const pathKey = (path) => {
+        const full = normalize(resolve(dirname(file), path));
+        return process.platform === 'win32' ? full.toLowerCase() : full;
+      };
+      const diagnostics = [];
+      for (const row of (stdout + '\n' + stderr).split(/\r?\n/)) {
+        const match = /^(.+?):(\d+): error:\s+(.+)$/.exec(row);
+        if (!match) continue;
+        const [, source, line, message] = match;
+        const current = pathKey(source) === pathKey(file);
+        const index = current ? Number(line) - 1 : 0;
+        if (index < 0 || index >= doc.lineCount) continue;
+        const issue = new vscode.Diagnostic(doc.lineAt(index).range,
+          current ? message : source + ':' + line + ': ' + message,
+          vscode.DiagnosticSeverity.Error);
+        issue.source = 'Azravibe';
+        diagnostics.push(issue);
+      }
+      collection.set(doc.uri, diagnostics);
+    });
+  };
+
+  context.subscriptions.push(
+    vscode.workspace.onDidSaveTextDocument(check),
+    vscode.window.onDidChangeActiveTextEditor((editor) => check(editor && editor.document)),
+    vscode.workspace.onDidChangeTextDocument(({ document }) => { if (eligible(document)) cancel(document); }),
+    vscode.workspace.onDidCloseTextDocument((document) => { if (eligible(document)) cancel(document); }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('azra')) {
+        for (const request of pending.values()) if (request.process) request.process.kill();
+        pending.clear();
+        collection.clear();
+        check(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document);
+      }
+    }),
+    { dispose() {
+      disposed = true;
+      for (const request of pending.values()) if (request.process) request.process.kill();
+      pending.clear();
+      collection.dispose();
+    } }
+  );
+  check(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document);
+}
+
 function activate(context) {
+  if (!vscode.workspace.isTrusted) return;
   active = true;
   const executable = () => vscode.workspace
     .getConfiguration('azra')
@@ -32,12 +107,17 @@ function activate(context) {
     languageClientModule = require.resolve('vscode-languageclient/node');
   } catch (error) {
     if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    registerSavedFileDiagnostics(context, executable);
     return;
   }
 
   const configured = executable();
   execFile(configured, ['--help'], { timeout: 5000, windowsHide: true }, (error, stdout) => {
-    if (!active || error || !/^\s*(?:azravibe|azra)(?:\.exe)?\s+lsp(?:\s|$)/mi.test(stdout)) return;
+    if (!active) return;
+    if (error || !/^\s*(?:azravibe|azra)(?:\.exe)?\s+lsp(?:\s|$)/mi.test(stdout)) {
+      registerSavedFileDiagnostics(context, executable);
+      return;
+    }
     const { LanguageClient } = require(languageClientModule);
     const watcher = vscode.workspace.createFileSystemWatcher('**/*.vibe');
     context.subscriptions.push(watcher);
@@ -51,7 +131,9 @@ function activate(context) {
       }
     );
     client.start().catch((error) => {
+      if (!active) return;
       vscode.window.showWarningMessage('Could not start the Azravibe language server: ' + error.message);
+      registerSavedFileDiagnostics(context, executable);
     });
   });
 }
