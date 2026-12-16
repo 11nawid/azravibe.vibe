@@ -107,7 +107,28 @@ define event_append_tick_loop with lines, handlers, ticks, temp_name, has_timers
         add tokenize_line with "        " + temp_name + " with null" to lines
         add tokenize_line with "        " + assign to lines
 
+note: gui_next names a blocking adapter that returns a map with type, id, and text.
+note: Dispatch the close notification once before leaving the loop.
+define event_append_gui_loop with lines, handlers, event_var, gui_next:
+    set assignment to "set " + event_var + " to " + gui_next + " with"
+    add tokenize_line with assignment to lines
+    add tokenize_line with "while " + event_var + " not_equals null:" to lines
+    set calls to empty list
+    event_emit_calls with calls, handlers, "gui event", false, event_var
+    for each call_line in calls:
+        set key "indent" of call_line to 4
+        add call_line to lines
+    add tokenize_line with "    if key \"type\" of " + event_var + " equals 3:" to lines
+    add tokenize_line with "        stop loop" to lines
+    add tokenize_line with "    " + assignment to lines
+
 define event_compile_run with source, path, triggers, run_start, ticks:
+    give back event_compile with source, path, triggers, run_start, ticks, ""
+
+define event_compile_gui with source, path, gui_next:
+    give back event_compile with source, path, empty list, false, 0, gui_next
+
+define event_compile with source, path, triggers, run_start, ticks, gui_next:
     set loaded to resolve_runtime_file with source, path
     set lines to tokenize_source with key "source" of loaded
     set origins to key "origins" of loaded
@@ -120,7 +141,7 @@ define event_compile_run with source, path, triggers, run_start, ticks:
     for each ln in lines:
         set ws to key "words" of ln
         for each token in ws:
-            if token starts with "__azra_timer_":
+            if token starts with "__azra_timer_" or token starts with "__azra_gui_event":
                 set key token of used_words to true
         if length of ws greater_than 1:
             if item 1 of ws equals "define":
@@ -213,6 +234,11 @@ define event_compile_run with source, path, triggers, run_start, ticks:
             while used_words has key temp_name:
                 set temp_name to temp_name + "_"
             event_append_tick_loop with result, handlers, ticks, temp_name, has_timers
+    if gui_next not_equals "":
+        set event_var to "__azra_gui_event"
+        while used_words has key event_var:
+            set event_var to event_var + "_"
+        event_append_gui_loop with result, handlers, event_var, gui_next
     set code to compile_source_lines with result
     if length of handlers equals 0:
         give back code

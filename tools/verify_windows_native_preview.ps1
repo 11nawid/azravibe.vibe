@@ -33,6 +33,15 @@ Invoke-Gate 'test_native_project_init.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_local_packages.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_package_registry.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_repl.ps1' @('-Compiler',$Compiler)
+Push-Location $repo
+try {
+    $dispatch = & $Compiler run tools/test_gui_event_dispatch.vibe
+    $expected = @('setup','1 17 Greet','1 99','3 0 closed','2 99','GUI dispatch passed')
+    if ($LASTEXITCODE -ne 0 -or ($dispatch -join '|') -cne ($expected -join '|')) {
+        throw "Native GUI dispatch failed: $dispatch"
+    }
+    $dispatch
+} finally { Pop-Location }
 $previousPath = $env:PATH
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"

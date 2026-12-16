@@ -1,0 +1,12 @@
+note: Exercise the GUI adapter contract without opening windows on the test runner.
+use "../bootstrap/loader.vibe"
+use "../bootstrap/vm.vibe"
+use "event_run.vibe"
+
+set test_source to "set queue to 1, 3\nset seen to 0\nset __azra_gui_event to 99\nsay \"setup\"\ndefine read_test_event:\n    set next_type to item 1 of queue\n    remove item 1 from queue\n    set packet to empty map\n    if next_type equals 1:\n        set key \"type\" of packet to 1\n        set key \"id\" of packet to 17\n        set key \"text\" of packet to \"Greet\"\n    otherwise if next_type equals 3:\n        set key \"type\" of packet to 3\n        set key \"id\" of packet to 0\n        set key \"text\" of packet to \"closed\"\n    otherwise:\n        error \"polled after the window closed\"\n    give back packet\nwhen game starts:\n    error \"unexpected game event\"\nwhen gui event with packet:\n    add 1 to seen\n    say key \"type\" of packet, key \"id\" of packet, key \"text\" of packet\nwhen GUI EVENT:\n    say seen, __azra_gui_event"
+set session to vm_session with false
+set code to event_compile_gui with test_source, "tools/test_gui_event_dispatch.vibe", "read_test_event"
+execute_at with code, session, 1
+assert equals key "seen" of key "env" of session, 2
+assert equals key "__azra_gui_event" of key "env" of session, 99
+say "GUI dispatch passed"
