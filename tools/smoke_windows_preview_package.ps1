@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Package,
+    [string]$Installer,
     [switch]$RequireRustAbsent
 )
 $ErrorActionPreference = 'Stop'
@@ -22,10 +23,21 @@ $sample = Join-Path $root 'sample project'
 New-Item -ItemType Directory -Path $sample | Out-Null
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-    $installer = Join-Path (Split-Path -Parent $PSScriptRoot) 'install/install-native-preview.ps1'
+    $bundled = -not [string]::IsNullOrWhiteSpace($Installer)
+    if ($bundled) {
+        $Installer = (Resolve-Path -LiteralPath $Installer).Path
+        $adjacent = Join-Path (Split-Path -Parent $Installer) 'azravibe-windows-x64-native-preview.zip'
+        if ($adjacent -ine $packagePath) { throw 'Expected the preview ZIP next to the bundled installer.' }
+    } else {
+        $Installer = Join-Path (Split-Path -Parent $PSScriptRoot) 'install/install-native-preview.ps1'
+    }
     $isolatedPath = $env:Path
     $userPath = [Environment]::GetEnvironmentVariable('Path','User')
-    & $installer -Package $packagePath -InstallDir $bin
+    Push-Location $sample
+    try {
+        if ($bundled) { & $Installer -InstallDir $bin }
+        else { & $Installer -Package $packagePath -InstallDir $bin }
+    } finally { Pop-Location }
     if ($env:Path -cne $isolatedPath) { throw 'A default preview install changed the terminal PATH.' }
     $azra = Join-Path $bin 'azra.exe'
 

@@ -19,11 +19,13 @@ VS Code extension if `code` is available.
 
 ### Self-hosted Windows preview
 
-With the Windows x64 preview ZIP and its matching `.sha256` file together,
-run this from the repository in PowerShell:
+Download the `azravibe-windows-x64-native-preview` artifact from a successful
+[Windows preview run](https://github.com/11nawid/azravibe.vibe/actions/workflows/windows-native-preview.yml).
+Extract it and follow `START-HERE.md`. You do not need to clone the repository.
+Open PowerShell 7 in the extracted folder:
 
 ```powershell
-.\install\install-native-preview.ps1 -Package .\azravibe-windows-x64-native-preview.zip -AddToSessionPath
+.\install-native-preview.ps1 -AddToSessionPath
 azra.exe --version
 ```
 

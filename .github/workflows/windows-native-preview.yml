@@ -35,6 +35,9 @@ jobs:
         run: |
           .\tools\verify_windows_native_preview.ps1 -Compiler target/azra_preview_verified.exe -Reference target/release/azra.exe
           .\install\package-native-preview.ps1 -Compiler target/azra_preview_verified.exe -OutputZip target/azravibe-windows-x64-native-preview.zip
+          Copy-Item -LiteralPath install/install-native-preview.ps1 -Destination target/
+          Copy-Item -LiteralPath install/azra-vibe.vsix -Destination target/Azravibe.vsix
+          Copy-Item -LiteralPath install/windows-preview-quick-start.md -Destination target/START-HERE.md
       - name: Test upgrade from the Rust-backed compiler and rollback
         run: |
           .\tools\test_windows_preview_migration.ps1 -Package target/azravibe-windows-x64-native-preview.zip -FallbackCompiler target/release/azra.exe
@@ -45,6 +48,9 @@ jobs:
           path: |
             target/azravibe-windows-x64-native-preview.zip
             target/azravibe-windows-x64-native-preview.zip.sha256
+            target/install-native-preview.ps1
+            target/Azravibe.vsix
+            target/START-HERE.md
           if-no-files-found: error
 
   fresh-install:
@@ -73,12 +79,15 @@ jobs:
           for ($i = 0; $i -lt 20 -and (Get-Command rustup.exe,rustc.exe,cargo.exe -ErrorAction SilentlyContinue); $i++) {
             Start-Sleep -Seconds 1
           }
-          .\tools\smoke_windows_preview_package.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -RequireRustAbsent
+          .\tools\smoke_windows_preview_package.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -Installer preview/install-native-preview.ps1 -RequireRustAbsent
       - name: Check VS Code Run with the self-hosted compiler
         shell: pwsh
         run: |
           $editorBin = Join-Path $env:RUNNER_TEMP 'Azravibe editor smoke'
-          $editorCompiler = .\install\install-native-preview.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -InstallDir $editorBin
+          $editorCompiler = .\preview\install-native-preview.ps1 -InstallDir $editorBin
+          if ((Get-FileHash preview/Azravibe.vsix).Hash -ne (Get-FileHash install/azra-vibe.vsix).Hash) {
+            throw 'The preview contains the wrong VS Code extension.'
+          }
           node .\tools\test_vscode_extension.cjs $editorCompiler
           if ($LASTEXITCODE -ne 0) { throw 'VS Code smoke test failed.' }
       - uses: actions/upload-artifact@v4
@@ -87,4 +96,7 @@ jobs:
           path: |
             preview/azravibe-windows-x64-native-preview.zip
             preview/azravibe-windows-x64-native-preview.zip.sha256
+            preview/install-native-preview.ps1
+            preview/Azravibe.vsix
+            preview/START-HERE.md
           if-no-files-found: error

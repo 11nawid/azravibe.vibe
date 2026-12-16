@@ -1,6 +1,6 @@
 [CmdletBinding(DefaultParameterSetName='Install')]
 param(
-    [Parameter(Mandatory,ParameterSetName='Install')][string]$Package,
+    [Parameter(ParameterSetName='Install')][string]$Package = (Join-Path $PSScriptRoot 'azravibe-windows-x64-native-preview.zip'),
     [Parameter(ParameterSetName='Install')][string]$Checksum,
     [Parameter(ParameterSetName='Install')][switch]$Upgrade,
     [Parameter(ParameterSetName='Install')][switch]$AddToSessionPath,
