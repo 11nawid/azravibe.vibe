@@ -331,7 +331,7 @@ define native_rebuild_driver:
     set specs to empty list
     set sp to empty map
     set key "name" of sp to "kernel32.dll"
-    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineW", "WideCharToMultiByte", "LocalFree", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc", "GetFileAttributesA", "FindFirstFileA", "FindNextFileA", "FindClose", "GetLastError", "GetModuleFileNameA", "GetEnvironmentVariableA", "CreateDirectoryA", "CopyFileA", "MoveFileA", "GetCurrentProcessId", "SetFilePointer", "MoveFileExA", "DeleteFileA", "GetModuleHandleA", "Sleep"
+    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineW", "WideCharToMultiByte", "MultiByteToWideChar", "LocalFree", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc", "GetFileAttributesA", "FindFirstFileA", "FindNextFileA", "FindClose", "GetLastError", "GetModuleFileNameA", "GetEnvironmentVariableA", "CreateDirectoryA", "CopyFileA", "MoveFileA", "GetCurrentProcessId", "SetFilePointer", "MoveFileExA", "DeleteFileA", "GetModuleHandleA", "Sleep"
     set key "funcs" of sp to kf
     add sp to specs
     set sp to empty map
@@ -348,7 +348,7 @@ define native_rebuild_driver:
 
     set sp to empty map
     set key "name" of sp to "user32.dll"
-    set uf to "LoadCursorA", "RegisterClassExA", "CreateWindowExA", "PeekMessageA", "TranslateMessage", "DispatchMessageA", "DefWindowProcA", "PostQuitMessage", "GetDlgItem", "GetWindowTextA", "SetWindowTextA", "PostMessageA", "MessageBoxA"
+    set uf to "LoadCursorA", "RegisterClassExW", "CreateWindowExW", "PeekMessageW", "TranslateMessage", "DispatchMessageW", "DefWindowProcW", "PostQuitMessage", "GetDlgItem", "GetWindowTextW", "GetWindowTextLengthW", "SetWindowTextW", "PostMessageW", "MessageBoxW"
     set key "funcs" of sp to uf
     add sp to specs
 

@@ -160,7 +160,7 @@ define native_gui_alias with code, definition:
 
 define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_map, data_rva:
     set native to empty list
-    set has_gui to iat_map has key "DefWindowProcA"
+    set has_gui to iat_map has key "DefWindowProcA" or iat_map has key "DefWindowProcW"
     set has_multi to length of iat_map greater_than 3
     set rsp_frame to 40
     if has_multi equals true:

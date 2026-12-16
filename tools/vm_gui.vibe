@@ -4,21 +4,71 @@ note: Keep branches separate: the machine-code emitter does not lower boolean an
 set vm_gui_hwnd to 0
 set vm_gui_next_id to 100
 set vm_gui_last_id to 0
-set vm_gui_buffer to 0
+note: Text is UTF-8 in Azravibe and UTF-16 at the Win32 boundary.
 
 define gui_arg with i:
     set val to host_peek with ARG_BASE + i * 8
     give back vm_payload with val
 
+define gui_wide_buffer with units:
+    note: The byte heap can return odd addresses, but Win32 can require aligned WCHAR pointers.
+    set bytes to units * 2 + 32
+    set holder to host_new with bytes
+    set aligned to holder + 7
+    set aligned to aligned / 8
+    set aligned to aligned * 8
+    set target to aligned + 16
+    set ignored to host_poke with aligned, holder
+    set ignored to host_poke with aligned + 8, bytes
+    set ignored to host_poke with target, 0
+    give back target
+
+define gui_widen with utf8:
+    set count to MultiByteToWideChar with 65001, 0, utf8, -1, 0, 0
+    set target to gui_wide_buffer with count
+    if count greater_than 0:
+        set ignored to MultiByteToWideChar with 65001, 0, utf8, -1, target, count
+    give back target
+
+define gui_free_wide with p:
+    set holder to host_peek with p - 16
+    set bytes to host_peek with p - 8
+    give back host_free with holder, bytes
+
+define gui_open with w, h, title_index:
+    set title to gui_widen with host_lit with "Azravibe App"
+    set argv to 0
+    if title_index greater_than 0:
+        set argc to host_new with 16
+        set ignored to host_poke with argc, 0
+        set cmd to GetCommandLineW with
+        set argv to CommandLineToArgvW with cmd, argc
+        set count to host_peek with argc
+        set ignored to host_free with argc, 16
+        if argv not_equals 0:
+            if title_index less_than count:
+                set ignored to gui_free_wide with title
+                set title to host_peek with argv + title_index * 8
+                set hwnd to gui_host_init with title, w, h
+                set ignored to LocalFree with argv
+                give back hwnd
+            set ignored to LocalFree with argv
+    set hwnd to gui_host_init with title, w, h
+    set ignored to gui_free_wide with title
+    give back hwnd
+
 define gui_text with hwnd:
     if hwnd equals 0:
         give back vm_str with host_lit with ""
-    if vm_gui_buffer equals 0:
-        set vm_gui_buffer to host_new with 8192
-    set count to GetWindowTextA with hwnd, vm_gui_buffer, 8192
+    set units to GetWindowTextLengthW with hwnd
+    set wide to gui_wide_buffer with units + 1
+    set ignored to GetWindowTextW with hwnd, wide, units + 1
+    set count to WideCharToMultiByte with 65001, 0, wide, -1, 0, 0, 0, 0
     set out to host_new with count + 16
-    set ignored to host_copy with out, vm_gui_buffer, count
-    set ignored to host_poke_byte with out + count, 0
+    set ignored to host_poke with out, 0
+    if count greater_than 0:
+        set ignored to WideCharToMultiByte with 65001, 0, wide, -1, out, count, 0, 0
+    set ignored to gui_free_wide with wide
     give back vm_str with out
 
 define vm_gui_call with n:
@@ -34,14 +84,10 @@ define vm_gui_call with n:
             give back vm_num with 0
         if vm_gui_hwnd not_equals 0:
             give back vm_num with 0
-        set value to host_peek with ARG_BASE + 8
-        set t to vm_tag with value
-        if t not_equals 1:
-            give back vm_num with 0
-        set title to vm_payload with value
-        set w to gui_arg with 2
-        set h to gui_arg with 3
-        set vm_gui_hwnd to gui_host_init with title, w, h
+        set w to gui_arg with 1
+        set h to gui_arg with 2
+        set title_index to gui_arg with 3
+        set vm_gui_hwnd to gui_open with w, h, title_index
         give back vm_num with vm_gui_hwnd
     if vm_gui_hwnd equals 0:
         give back vm_num with 0
@@ -67,7 +113,11 @@ define vm_gui_call with n:
             set w to gui_arg with 4
             set h to gui_arg with 5
             add 1 to vm_gui_next_id
-            set child to CreateWindowExA with 0, category, caption, style, x, y, w, h, vm_gui_hwnd, vm_gui_next_id, 0, 0
+            set wide_category to gui_widen with category
+            set wide_caption to gui_widen with caption
+            set child to CreateWindowExW with 0, wide_category, wide_caption, style, x, y, w, h, vm_gui_hwnd, vm_gui_next_id, 0, 0
+            set ignored to gui_free_wide with wide_caption
+            set ignored to gui_free_wide with wide_category
             if child equals 0:
                 give back vm_num with 0
             give back vm_num with vm_gui_next_id
@@ -84,7 +134,9 @@ define vm_gui_call with n:
                 set t to vm_tag with value
                 if t equals 1:
                     set caption to vm_payload with value
-                    set ignored to SetWindowTextA with child, caption
+                    set wide_caption to gui_widen with caption
+                    set ignored to SetWindowTextW with child, wide_caption
+                    set ignored to gui_free_wide with wide_caption
             give back vm_null with
     if op equals 7:
         set ev to 0
@@ -102,7 +154,7 @@ define vm_gui_call with n:
     if op equals 8:
         give back vm_num with vm_gui_last_id
     if op equals 9:
-        set ignored to PostMessageA with vm_gui_hwnd, 16, 0, 0
+        set ignored to PostMessageW with vm_gui_hwnd, 16, 0, 0
         give back vm_null with
     if op equals 10:
         if n not_equals 3:
@@ -115,5 +167,9 @@ define vm_gui_call with n:
             if tt equals 1:
                 set body to vm_payload with bodyval
                 set title to vm_payload with titleval
-                set ignored to MessageBoxA with vm_gui_hwnd, body, title, 0
+                set wide_body to gui_widen with body
+                set wide_title to gui_widen with title
+                set ignored to MessageBoxW with vm_gui_hwnd, wide_body, wide_title, 0
+                set ignored to gui_free_wide with wide_title
+                set ignored to gui_free_wide with wide_body
     give back vm_null with

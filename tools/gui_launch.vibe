@@ -19,7 +19,7 @@ define gui_cli_dimension with raw, fallback:
 define gui_cli_run with argv:
     set path to ""
     set seen_path to false
-    set title to "Azravibe App"
+    set title_index to 0
     set width to 480
     set height to 320
     set index to 2
@@ -30,7 +30,8 @@ define gui_cli_run with argv:
             if index less_than= length of argv:
                 set value to item index of argv
                 if arg equals "--title":
-                    set title to value
+                    note: Re-read this value from the wide Windows argv. File paths still use the existing host path encoding.
+                    set title_index to index
                 if arg equals "--width":
                     set width to gui_cli_dimension with value, width
                 if arg equals "--height":
@@ -50,7 +51,7 @@ define gui_cli_run with argv:
         host_exit with 2
     set source to cli_read_source with path
     set code to event_compile_gui with source, path, "__azra_gui_next"
-    set opened to __azra_win_gui with 1, title, width, height
+    set opened to __azra_win_gui with 1, width, height, title_index
     if opened equals 0:
         error "could not open the Windows GUI window"
     set session to vm_session with false

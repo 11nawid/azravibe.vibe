@@ -62,13 +62,18 @@ define emit_gui_poll with code, data_rva, iat_map:
     set sc to data_rva + 168
     set n5 to "n", "n", "n", "n", "n"
     set msg_rva to data_rva + 376
+    set peek_iat to key "PeekMessageA" of iat_map
+    set dispatch_iat to key "DispatchMessageA" of iat_map
+    if iat_map has key "DefWindowProcW":
+        set peek_iat to key "PeekMessageW" of iat_map
+        set dispatch_iat to key "DispatchMessageW" of iat_map
     rt_mov_rip_imm32 with code, data_rva + 432, 0
     rt_push_rip_lea with code, msg_rva
     rt_push_imm with code, 0
     rt_push_imm with code, 0
     rt_push_imm with code, 0
     rt_push_imm with code, 1
-    emit_win64_call_via_slots with code, key "PeekMessageA" of iat_map, 5, n5, sc + 64
+    emit_win64_call_via_slots with code, peek_iat, 5, n5, sc + 64
     emit_byte with code, 88
     emit_byte with code, 72
     emit_byte with code, 133
@@ -95,7 +100,7 @@ define emit_gui_poll with code, data_rva, iat_map:
     emit_win64_call_via_slots with code, key "TranslateMessage" of iat_map, 1, n5, sc + 64
     emit_byte with code, 88
     rt_push_rip_lea with code, msg_rva
-    emit_win64_call_via_slots with code, key "DispatchMessageA" of iat_map, 1, n5, sc + 64
+    emit_win64_call_via_slots with code, dispatch_iat, 1, n5, sc + 64
     emit_byte with code, 88
 
     set done_off to length of code

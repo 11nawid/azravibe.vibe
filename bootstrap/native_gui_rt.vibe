@@ -157,6 +157,8 @@ define emit_wndproc with code, data_rva, iat_map:
     set here to 4096 + length of code
     set adj to here + 6
     set def_iat to key "DefWindowProcA" of iat_map
+    if iat_map has key "DefWindowProcW":
+        set def_iat to key "DefWindowProcW" of iat_map
     set disp to def_iat - adj
     emit_byte with code, 255
     emit_byte with code, 37
@@ -189,9 +191,20 @@ define emit_gui_init with code, data_rva, iat_map, wndproc_rva, raw_title:
     emit_byte with code, 88
     w64_store_rip_rax with code, sc
 
-    note: Write "AzraWin\0" at data_rva+1272
-    rt_mov32_rip_imm32 with code, data_rva + 1272, 1634892353
-    rt_mov32_rip_imm32 with code, data_rva + 1276, 7235927
+    note: Use the wide window class for the CLI; standalone builds keep their original ABI.
+    set cls to data_rva + 1272
+    set register_iat to key "RegisterClassExA" of iat_map
+    set create_iat to key "CreateWindowExA" of iat_map
+    if raw_title equals true:
+        set register_iat to key "RegisterClassExW" of iat_map
+        set create_iat to key "CreateWindowExW" of iat_map
+        rt_mov32_rip_imm32 with code, cls, 7995457
+        rt_mov32_rip_imm32 with code, cls + 4, 6357106
+        rt_mov32_rip_imm32 with code, cls + 8, 6881367
+        rt_mov32_rip_imm32 with code, cls + 12, 110
+    otherwise:
+        rt_mov32_rip_imm32 with code, cls, 1634892353
+        rt_mov32_rip_imm32 with code, cls + 4, 7235927
 
     set n2 to "n", "n"
     set n12 to "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n"
@@ -223,7 +236,7 @@ define emit_gui_init with code, data_rva, iat_map, wndproc_rva, raw_title:
     w64_store_rip_rax with code, wc + 64
 
     rt_push_rip_lea with code, wc
-    emit_win64_call_via_slots with code, key "RegisterClassExA" of iat_map, 1, n2, sc + 64
+    emit_win64_call_via_slots with code, register_iat, 1, n2, sc + 64
     emit_byte with code, 88
 
     note: CreateWindowExA(0, "AzraWin", title, 0x10CF0000, 100, 100, w, h, 0, 0, hInst, 0)
@@ -239,7 +252,7 @@ define emit_gui_init with code, data_rva, iat_map, wndproc_rva, raw_title:
     rt_push_imm with code, 0
     rt_push_rip_load with code, sc + 24
     rt_push_imm with code, 0
-    emit_win64_call_via_slots with code, key "CreateWindowExA" of iat_map, 12, n12, sc + 64
+    emit_win64_call_via_slots with code, create_iat, 12, n12, sc + 64
     emit_byte with code, 88
     w64_store_rip_rax with code, data_rva + 424
     rt_mov_rip_imm32 with code, data_rva + 464, 100
