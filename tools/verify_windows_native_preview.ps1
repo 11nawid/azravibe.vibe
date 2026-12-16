@@ -24,6 +24,7 @@ function Invoke-Gate([string]$Script, [string[]]$Arguments) {
 
 Invoke-Gate 'test_windows_compat.ps1' @('-Reference',$Reference,'-Native',$Compiler)
 Invoke-Gate 'test_windows_map_members.ps1' @('-Reference',$Reference,'-Compiler',$Compiler)
+Invoke-Gate 'test_windows_setup_vscode.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_windows_native_cli.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_source_diagnostics.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_runtime_locations.ps1' @('-Compiler',$Compiler)

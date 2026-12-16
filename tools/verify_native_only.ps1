@@ -16,6 +16,10 @@ foreach ($dir in @('bootstrap','bootstrap/tests','tools')) {
 foreach ($dir in @('std','examples')) {
     Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination (Join-Path $stage $dir) -Recurse
 }
+New-Item -ItemType Directory -Path (Join-Path $stage 'editors/vscode/syntaxes') -Force | Out-Null
+foreach ($asset in @('package.json','extension.js','language-configuration.json','syntaxes/vibe.tmLanguage.json')) {
+    Copy-Item -LiteralPath (Join-Path $repo "editors/vscode/$asset") -Destination (Join-Path $stage "editors/vscode/$asset")
+}
 Copy-Item -LiteralPath $Seed -Destination (Join-Path $stage 'seed.exe')
 $oldPath = $env:Path
 Push-Location $stage

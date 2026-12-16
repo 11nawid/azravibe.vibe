@@ -33,7 +33,12 @@ Expand-Archive -LiteralPath $zip -DestinationPath '.\Azravibe-portable'
 
 Choose a new folder name if `Azravibe-portable` already exists.
 
-For VS Code, choose **Extensions: Install from VSIX** and open the included
+If your preview lists `setup-vscode` in `azra --help`, you can run
+`azra setup-vscode` instead of installing the VSIX. It installs the bundled
+extension offline into VS Code profiles that already exist. Restart VS Code
+afterward; this command does not select a compiler or edit your editor settings.
+
+Alternatively, choose **Extensions: Install from VSIX** and open the included
 `Azravibe.vsix`. Then run **Azravibe: Use Windows Preview** from the Command
 Palette. This selects the preview in VS Code only. If you installed it in a
 custom folder, set `azra.executable` to the full path printed by the installer.

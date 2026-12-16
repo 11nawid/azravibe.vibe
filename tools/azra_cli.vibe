@@ -12,6 +12,7 @@ use "event_run.vibe"
 use "gui_launch.vibe"
 use "http_request.vibe"
 use "http_serve.vibe"
+use "setup_editor.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
@@ -38,6 +39,7 @@ define print_help:
     say "  azra pkg list                 list offline registry versions"
     say "  azra pkg tree                 show local packages"
     say "  azra test --bootstrap         run the compiler fixture suite"
+    say "  azra setup-vscode             install bundled VS Code support"
     say "  azra bootstrap                rebuild the compiler from the source tree"
 
 define print_version:
@@ -284,6 +286,8 @@ define main with argv:
     if command equals "--version" or command equals "-v" or command equals "version":
         print_version with
         give back 0
+    if command equals "setup-vscode":
+        give back cli_setup_vscode with argv
     if command equals "bootstrap":
         if count not_equals 1:
             error "bootstrap does not take arguments"

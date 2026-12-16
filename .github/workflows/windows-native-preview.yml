@@ -126,6 +126,7 @@ jobs:
         run: |
           $editorBin = Join-Path $env:RUNNER_TEMP 'Azravibe editor smoke'
           $editorCompiler = .\preview\install-native-preview.ps1 -InstallDir $editorBin
+          .\tools\test_windows_setup_vscode.ps1 -Compiler $editorCompiler
           if ((Get-FileHash preview/Azravibe.vsix).Hash -ne (Get-FileHash install/azra-vibe.vsix).Hash) {
             throw 'The preview contains the wrong VS Code extension.'
           }

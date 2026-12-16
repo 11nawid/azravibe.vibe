@@ -1,0 +1,60 @@
+note: Install the compiled-in editor support without invoking the code CLI.
+define editor_path with folder, child:
+    set parts to folder, child
+    give back join parts with "\\"
+
+define editor_require_dir with path:
+    set ready to __azra_win_editor with 2, path
+    if ready equals false:
+        error "could not create or use editor directory: " + path
+
+define editor_write with path, data, suffix:
+    if data starts with "__AZRA_EDITOR_":
+        error "missing bundled editor asset for " + path
+    set saved to __azra_win_editor with 3, path, suffix, data
+    if saved equals false:
+        error "could not install editor asset: " + path
+
+define cli_setup_vscode with argv:
+    if length of argv not_equals 1:
+        error "usage: azra setup-vscode"
+    set home_path to __azra_win_editor with 1
+    set home_path to replace "/" with "\\" in home_path
+    if home_path equals "":
+        error "Windows user profile directory is not available"
+    set manifest to "__AZRA_EDITOR_PACKAGE__"
+    set script_text to "__AZRA_EDITOR_SCRIPT__"
+    set config to "__AZRA_EDITOR_CONFIG__"
+    set grammar to "__AZRA_EDITOR_GRAMMAR__"
+    set metadata to parse json manifest
+    set version to key "version" of metadata
+    set token to registry_nonce with
+    set suffix to ".azravibe-" + token
+    set installed_count to 0
+    set profiles to ".vscode", ".vscode-insiders", ".vscode-oss"
+    for each profile in profiles:
+        set base to editor_path with home_path, profile
+        set path_type to __azra_win_editor with 4, base
+        if path_type not_equals 1:
+            skip next
+        set extensions_dir to editor_path with base, "extensions"
+        editor_require_dir with extensions_dir
+        set extension_dirname to "azravibe.azra-vibe-" + version
+        set dest to editor_path with extensions_dir, extension_dirname
+        editor_require_dir with dest
+        set syntax_dir to editor_path with dest, "syntaxes"
+        editor_require_dir with syntax_dir
+        set asset_path to editor_path with syntax_dir, "vibe.tmLanguage.json"
+        editor_write with asset_path, grammar, suffix
+        set asset_path to editor_path with dest, "language-configuration.json"
+        editor_write with asset_path, config, suffix
+        set asset_path to editor_path with dest, "extension.js"
+        editor_write with asset_path, script_text, suffix
+        set asset_path to editor_path with dest, "package.json"
+        editor_write with asset_path, manifest, suffix
+        add 1 to installed_count
+        say "Azravibe VS Code extension installed to " + dest
+    if installed_count equals 0:
+        error "no VS Code profile found; start VS Code once and try again"
+    say "Restart VS Code to load the extension."
+    give back 0

@@ -1,0 +1,131 @@
+note: Wide Windows paths for the editor installer; arguments are VM pointers.
+define editor_arg with i:
+    set val to host_peek with ARG_BASE + i * 8
+    give back vm_payload with val
+
+define editor_home:
+    set wide to gui_wide_buffer with 32768
+    set name to gui_widen with host_lit with "USERPROFILE"
+    set n to GetEnvironmentVariableW with name, wide, 32768
+    set ignored to gui_free_wide with name
+    if n equals 0:
+        set ignored to gui_free_wide with wide
+        give back vm_str with host_lit with ""
+    if n greater_than= 32768:
+        set ignored to gui_free_wide with wide
+        give back vm_str with host_lit with ""
+    set size to WideCharToMultiByte with 65001, 0, wide, -1, 0, 0, 0, 0
+    if size less_than 1:
+        set ignored to gui_free_wide with wide
+        give back vm_str with host_lit with ""
+    set target to host_new with size
+    set converted to WideCharToMultiByte with 65001, 0, wide, -1, target, size, 0, 0
+    set ignored to gui_free_wide with wide
+    if converted equals 0:
+        give back vm_str with host_lit with ""
+    give back vm_str with target
+
+define editor_wide_path with path:
+    note: Extended paths avoid the legacy MAX_PATH limit in nested profiles.
+    set first to host_byte with path
+    set second to host_byte with path + 1
+    if second equals 58:
+        set prefix to host_lit with "\\\\?\\"
+        set expanded to host_str_concat with prefix, path
+        give back gui_widen with expanded
+    if first equals 92:
+        if second equals 92:
+            set third to host_byte with path + 2
+            if third equals 63:
+                give back gui_widen with path
+            set size to host_strlen2 with path
+            set tail to host_str_slice with path, 3, size - 2
+            set prefix to host_lit with "\\\\?\\UNC\\"
+            set expanded to host_str_concat with prefix, tail
+            give back gui_widen with expanded
+    give back gui_widen with path
+
+define editor_path_type with wide:
+    note: 0 missing, 1 normal directory, 2 normal file, -1 unsafe or inaccessible.
+    set flags to GetFileAttributesW with wide
+    if flags equals 4294967295:
+        set status to GetLastError with
+        if status equals 2:
+            give back 0
+        if status equals 3:
+            give back 0
+        give back -1
+    if flags equals -1:
+        give back -1
+    set reparse to flags / 1024 modulo 2
+    if reparse equals 1:
+        give back -1
+    set folder to flags / 16 modulo 2
+    if folder equals 1:
+        give back 1
+    give back 2
+
+define editor_make_dir with path:
+    set wide to editor_wide_path with path
+    set kind to editor_path_type with wide
+    if kind equals 0:
+        set ignored to CreateDirectoryW with wide, 0
+        set kind to editor_path_type with wide
+    set ignored to gui_free_wide with wide
+    give back kind
+
+define editor_replace_file with target, temp, data:
+    set kind to editor_path_type with target
+    if kind equals 1:
+        give back 0
+    if kind less_than 0:
+        give back 0
+    note: CREATE_NEW leaves unexpected files untouched; rename only after a full write.
+    set handle to CreateFileW with temp, 1073741824, 0, 0, 1, 128, 0
+    if handle equals -1:
+        give back 0
+    set count to host_strlen2 with data
+    set ignored to host_poke with SCRATCH, 0
+    set ok to WriteFile with handle, data, count, SCRATCH, 0
+    set written to host_peek with SCRATCH
+    set ignored to CloseHandle with handle
+    set moved to 0
+    if ok not_equals 0:
+        if written equals count:
+            set moved to MoveFileExW with temp, target, 1
+    if moved equals 0:
+        set ignored to DeleteFileW with temp
+    give back moved
+
+define vm_editor_call with n:
+    if n less_than 1:
+        give back vm_null with
+    set op to editor_arg with 0
+    if op equals 1:
+        give back editor_home with
+    if op equals 2:
+        set path to editor_arg with 1
+        set kind to editor_make_dir with path
+        if kind equals 1:
+            give back vm_bool with 1
+        give back vm_bool with 0
+    if op equals 3:
+        set path to editor_arg with 1
+        set suffix to editor_arg with 2
+        set length_bytes to host_strlen2 with path
+        set copied to host_str_slice with path, 1, length_bytes
+        set temp_path to host_str_concat with copied, suffix
+        set data to editor_arg with 3
+        set wide_path to editor_wide_path with path
+        set wide_temp to editor_wide_path with temp_path
+        set written to editor_replace_file with wide_path, wide_temp, data
+        set ignored to gui_free_wide with wide_path
+        set ignored to gui_free_wide with wide_temp
+        give back vm_bool with written
+    if op equals 4:
+        set path to editor_arg with 1
+        set wide to editor_wide_path with path
+        set kind to editor_path_type with wide
+        set ignored to gui_free_wide with wide
+        give back vm_num with kind
+    give back vm_null with
