@@ -212,6 +212,7 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/http_serve.vibe"
     set cli_source to embed_native_std with cli_source, "nativegui", "__AZRA_EMBED_NATIVEGUI__"
     set cli_source to embed_native_std with cli_source, "http", "__AZRA_EMBED_HTTP__"
+    set cli_source to embed_native_std with cli_source, "gui", "__AZRA_EMBED_GUI__"
     set cli_source to embed_native_std with cli_source, "pagination", "__AZRA_EMBED_PAGINATION__"
     set cli_source to embed_native_std with cli_source, "set", "__AZRA_EMBED_SET__"
     set cli_source to embed_native_std with cli_source, "stack", "__AZRA_EMBED_STACK__"
@@ -346,7 +347,14 @@ define native_rebuild_driver:
     set key "name" of sp to "shell32.dll"
     set sf to empty list
     add "CommandLineToArgvW" to sf
+    add "ShellExecuteW" to sf
     set key "funcs" of sp to sf
+    add sp to specs
+
+    set sp to empty map
+    set key "name" of sp to "ole32.dll"
+    set ole_funcs to "CoInitializeEx", "CoUninitialize"
+    set key "funcs" of sp to ole_funcs
     add sp to specs
 
     set sp to empty map

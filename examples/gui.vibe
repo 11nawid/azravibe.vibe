@@ -1,29 +1,38 @@
-note: gui.vibe — a browser GUI served by Azra
+note: gui.vibe â€” a browser GUI served by Azra
 note: run with `azra gui examples/gui.vibe --port 8080`
 use "std/gui"
 use "std/http"
 
-set title to set_title with "Azra GUI Demo"
-set rows to "id", "name"
+set title to set_title with "Azravibe GUI Demo"
 set item1 to empty map
 set key "id" of item1 to 1
-set key "name" of item1 to "Azra"
-set people to item1
+set key "name" of item1 to "Azravibe"
+set people to empty list
+add item1 to people
 
 when http request with req:
     if req.path equals "/" or req.path equals "":
-        set body to heading with 1, "Hello from Azra"
-        set body to body + paragraph with "This GUI is a .vibe script served by the Azra HTTP framework."
-        set body to body + table with people
-        set body to body + form with "/greet", text_input with "name", "Your name: "
-        set body to body + button with "JSON API", "/api"
-        send_html with req, 200, page with title, body
+        set body to heading with 1, "Hello from Azravibe"
+        set intro to paragraph with "This GUI is a .vibe script served by Azravibe."
+        set listing to table with people
+        set field to text_input with "name", "Your name: "
+        set greeting_form to form with "/greet", field
+        set api_link to button with "JSON API", "/api"
+        set body to body + intro + listing + greeting_form + api_link
+        set markup to page with title, body
+        send_html with req, 200, markup
     otherwise if req.path equals "/greet":
         set who to query_param with req, "name"
-        set body to heading with 1, "Hello, " + who + "!"
-        set body to body + button with "Back", "/"
-        send_html with req, 200, page with title, body
+        set safe to replace "&" with "&amp;" in who
+        set safe to replace "<" with "&lt;" in safe
+        set safe to replace ">" with "&gt;" in safe
+        set message to "Hello, " + safe + "!"
+        set body to heading with 1, message
+        set back_link to button with "Back", "/"
+        set body to body + back_link
+        set markup to page with title, body
+        send_html with req, 200, markup
     otherwise if req.path equals "/api":
-        send_text with req, 200, "Azra GUI API is alive"
+        send_text with req, 200, "Azravibe GUI API is alive"
     otherwise:
         send_text with req, 404, "Not found"

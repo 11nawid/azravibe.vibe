@@ -213,7 +213,7 @@ when http request with req:
 ```bash
 azra serve examples/server.vibe --port 8080
 azra gui-native examples/native_gui.vibe --title "Azravibe GUI"   # desktop window, no browser
-azra gui examples/gui.vibe --port 8080                        # optional browser window
+azra gui examples/gui.vibe --port 8080                        # open in the default browser
 azra build examples/hello.vibe --name myapp --out myapp.exe   # one standalone app file
 ```
 

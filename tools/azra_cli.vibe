@@ -19,6 +19,7 @@ define print_help:
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
     say "  azra run FILE [--vm] [--trigger EVENT] [--ticks N]  compile and execute a .vibe program"
     say "  azra serve FILE [--port PORT]     serve a local HTTP app on 127.0.0.1"
+    say "  azra gui FILE [--port PORT] [--no-open]   serve a local app and open it in your browser"
     say "  azra gui-native FILE [--title T] [--width W] [--height H]  open a Win32 window"
     say "  azra check FILE               check a .vibe program"
     say "  azra check --source FILE SNAPSHOT  check an editor buffer without overwriting FILE"
@@ -396,7 +397,9 @@ define main with argv:
         cli_run with path, triggers, use_vm, ticks
         give back 0
     if command equals "serve":
-        give back cli_serve with argv
+        give back cli_serve with argv, false
+    if command equals "gui":
+        give back cli_serve with argv, true
     if command equals "gui-native":
         give back gui_cli_run with argv
     if command equals "build":

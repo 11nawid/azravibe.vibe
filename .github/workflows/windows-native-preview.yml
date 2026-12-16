@@ -120,6 +120,7 @@ jobs:
           $serveBin = Join-Path $env:RUNNER_TEMP 'Azravibe serve smoke'
           $serveCompiler = .\preview\install-native-preview.ps1 -InstallDir $serveBin
           .\tools\test_windows_native_serve.ps1 -Compiler $serveCompiler
+          .\tools\test_windows_browser_gui.ps1 -Compiler $serveCompiler
       - name: Check VS Code Run with the self-hosted compiler
         shell: pwsh
         run: |

@@ -166,6 +166,20 @@ define web_send with h:
     set ignored to web_close_client with
     give back sent
 
+define web_open_browser with url:
+    note: Only the CLI calls this with its own loopback HTTP URL.
+    set com to CoInitializeEx with 0, 6
+    set wide to gui_widen with url
+    set result to ShellExecuteW with 0, 0, wide, 0, 0, 1
+    set ignored to gui_free_wide with wide
+    if com equals 0:
+        set ignored to CoUninitialize with
+    if com equals 1:
+        set ignored to CoUninitialize with
+    if result greater_than 32:
+        give back vm_bool with 1
+    give back vm_bool with 0
+
 define vm_web_call with n:
     if n less_than 1:
         give back vm_null with
@@ -187,4 +201,7 @@ define vm_web_call with n:
         set data to web_arg with 1
         set size to host_strlen2 with data
         give back vm_num with size
+    if op equals 6:
+        set data to web_arg with 1
+        give back web_open_browser with data
     give back vm_null with

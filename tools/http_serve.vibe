@@ -158,8 +158,9 @@ define vm_web_operation with st, name, args:
         give back true
     give back false
 
-define cli_serve with argv:
+define cli_serve with argv, browser_mode:
     set path to ""
+    set open_tab to browser_mode
     set port to 8080
     set index to 2
     while index less_than= length of argv:
@@ -180,6 +181,9 @@ define cli_serve with argv:
                 say "error: --port requires a number between 0 and 65535"
                 host_exit with 2
             skip next
+        if browser_mode equals true and arg equals "--no-open":
+            set open_tab to false
+            skip next
         if arg starts with "-":
             say "error: unknown option " + arg
             host_exit with 2
@@ -188,14 +192,20 @@ define cli_serve with argv:
             host_exit with 2
         set path to arg
     if path equals "":
-        say "error: azra serve requires an app file"
+        set command to item 1 of argv
+        say "error: azra " + command + " requires an app file"
         host_exit with 2
     set source to cli_read_source with path
     set code to event_compile_http with source, path
     set bound to __azra_win_web with 1, port
     if bound less_than 0:
         error "cannot start HTTP listener on 127.0.0.1:" + port
-    say "Azravibe listening at http://127.0.0.1:" + bound + "/"
+    set url to "http://127.0.0.1:" + bound + "/"
+    say "Azravibe listening at " + url
+    if open_tab equals true:
+        set opened to __azra_win_web with 6, url
+        if opened equals false:
+            say "Could not open the browser automatically. Open " + url + " manually."
     set session to vm_session with false
     set key "trace" of session to true
     set key "web" of session to true
