@@ -189,8 +189,14 @@ try {
     if ($chainBuild.Exit -eq 0 -and (Test-Path -LiteralPath $branchExe -PathType Leaf)) {
         $chainLaunch = Run-Case $branchExe @()
     }
-    Result 'standalone conditional chain runs one branch at a time' ($null -ne $chainLaunch -and $chainLaunch.Exit -eq 0 -and ($chainLaunch.Text -replace '
-',"`n") -ceq $chainExpected) "build=$($chainBuild.Exit): $($chainBuild.Text); app=$($chainLaunch.Text)"
+    Result 'standalone conditional chain runs one branch at a time' ($null -ne $chainLaunch -and $chainLaunch.Exit -eq 0 -and $chainLaunch.Text -ceq '1234') "build=$($chainBuild.Exit): $($chainBuild.Text); app=$($chainLaunch.Text)"
+    $lineExe = Join-Path $stage 'say lines.exe'
+    $lineBuild = Run-Case $Native @('build','branch_chain.vibe','--out',$lineExe)
+    $lineLaunch = $null
+    if ($lineBuild.Exit -eq 0 -and (Test-Path -LiteralPath $lineExe -PathType Leaf)) {
+        $lineLaunch = Run-Case $lineExe @()
+    }
+    Result 'standalone say prints consecutive lines separately' ($null -ne $lineLaunch -and $lineLaunch.Exit -eq 0 -and ($lineLaunch.Text -replace '\r\n',"`n") -ceq $chainExpected) "build=$($lineBuild.Exit): $($lineBuild.Text); app=$($lineLaunch.Text)"
     $game = Join-Path $repo 'examples/game_demo.vibe'
     $gameRef = Run-Case $Reference @('run',$game,'--ticks=60')
     $gameNative = Run-Case $Native @('run',$game,'--ticks=60')

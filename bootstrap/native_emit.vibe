@@ -269,6 +269,8 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                 emit_rip_call with native, key "WriteFile" of iat_map
             otherwise:
                 emit_number_print with native, buffer_va, handle_slot, written_slot, key "WriteFile" of iat_map
+            set newline_rva to buffer_va - 5368709120 + 32
+            emit_console_newline with native, newline_rva, handle_slot, written_slot, key "WriteFile" of iat_map
             set last_push_string to false
         if op equals "eq" or op equals "neq" or op equals "lt" or op equals "lte" or op equals "gt" or op equals "gte":
             emit_byte with native, 91

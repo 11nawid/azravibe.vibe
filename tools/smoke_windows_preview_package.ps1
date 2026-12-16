@@ -193,6 +193,13 @@ try {
         if ($LASTEXITCODE -ne 1 -or ($brokenOutput -join '') -cne 'could not read the standalone program') {
             throw "Invalid standalone footer was not rejected safely: $brokenOutput"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'say lines.vibe'), @('say "first"','say 42','say ""','say "last"'))
+        & $azra build 'say lines.vibe' --out 'say lines.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not build the output fixture.' }
+        $lines = & '.\say lines.exe'
+        if ($LASTEXITCODE -ne 0 -or ($lines -join ';') -cne 'first;42;;last') {
+            throw "Standalone line breaks did not survive fresh install: $lines"
+        }
         & $azra build 'main.vibe' --out 'hello world.exe'
         if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not build the example.' }
         $result = & '.\hello world.exe'
