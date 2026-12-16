@@ -80,6 +80,27 @@ jobs:
             Start-Sleep -Seconds 1
           }
           .\tools\smoke_windows_preview_package.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -Installer preview/install-native-preview.ps1 -RequireRustAbsent
+      - name: Check portable installation using Windows PowerShell
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = (Resolve-Path 'preview/azravibe-windows-x64-native-preview.zip').Path
+          $destination = Join-Path $env:RUNNER_TEMP ('Azravibe portable ' + [guid]::NewGuid().ToString('N'))
+          $before = [Environment]::GetEnvironmentVariable('Path','User')
+          $expected = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim()
+          if ($expected -notmatch '\A[0-9a-fA-F]{64}\z' -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $expected) { throw 'Package checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $destination
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Set-Location -LiteralPath $destination
+          $version = & .\azra.exe --version
+          if ($LASTEXITCODE -or $version -notmatch 'native Windows x64 preview') { throw "Unexpected executable: $version" }
+          [IO.File]::WriteAllText((Join-Path $destination 'demo.vibe'), "say 42" + [Environment]::NewLine)
+          & .\azra.exe build .\demo.vibe --out .\demo.exe
+          if ($LASTEXITCODE) {throw 'Portable build failed'}
+          $result = & .\demo.exe
+          if ($LASTEXITCODE -or $result -cne '42') {throw "Portable program failed: $result"}
+          if ([Environment]::GetEnvironmentVariable('Path','User') -cne $before) {throw 'User PATH changed'}
+          Write-Output "Portable install passed on Windows PowerShell $($PSVersionTable.PSVersion)."
       - name: Launch a standalone Windows GUI app from the packaged compiler
         shell: pwsh
         run: |

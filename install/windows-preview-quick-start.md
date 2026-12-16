@@ -14,11 +14,24 @@ This installs into your local Azravibe preview folder. The switch makes
 the preview available in this terminal, without changing permanent PATH
 or replacing the public release you already have installed.
 
-If your computer blocks PowerShell scripts, do not change its security
-settings. You can still compare the ZIP's SHA-256 from
-`Get-FileHash .\azravibe-windows-x64-native-preview.zip` with the included
-`.sha256` file. If they match, extract the inner ZIP into a separate folder
-and run its `azra.exe` directly, if permitted by your device policy.
+### Try it without running an installer script
+
+If your computer blocks PowerShell scripts or does not have PowerShell 7,
+you can use the ZIP directly, if your device allows the executable.
+Open the built-in Windows PowerShell in the extracted download folder
+and paste these commands. No security settings or PATH entries are changed.
+
+```powershell
+$zip = '.\azravibe-windows-x64-native-preview.zip'
+$expected = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim()
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $expected) {
+    throw 'Checksum mismatch. Do not use this download.'
+}
+Expand-Archive -LiteralPath $zip -DestinationPath '.\Azravibe-portable'
+.\Azravibe-portable\azra.exe --version
+```
+
+Choose a new folder name if `Azravibe-portable` already exists.
 
 For VS Code, choose **Extensions: Install from VSIX** and open the included
 `Azravibe.vsix`. Then run **Azravibe: Use Windows Preview** from the Command
