@@ -246,8 +246,14 @@ If Azravibe helps you, please **star the repo**, share it, open issues, or just 
 </p>
 
 **DM me on Instagram [@1n1.nawid](https://www.instagram.com/1n1.nawid/)** for questions, ideas,
-collaboration or to support the project. Contributions are currently made by the owner and the
-AI assistant; see [`CONTRIBUTING.md`](CONTRIBUTING.md) for rules and commit conventions.
+collaboration or to support the project.
+
+## Contributors
+
+- **Nawid** created and maintains Azravibe.
+- **ChatGPT and Codex** helped develop, test, and document Azravibe, including the self-hosted Windows compiler.
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) to get involved.
 
 ## 📄 License
 
