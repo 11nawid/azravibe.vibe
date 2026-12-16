@@ -44,9 +44,9 @@ jobs:
           Copy-Item -LiteralPath install/install-native-preview.ps1 -Destination target/
           Copy-Item -LiteralPath install/azra-vibe.vsix -Destination target/Azravibe.vsix
           Copy-Item -LiteralPath install/windows-preview-quick-start.md -Destination target/START-HERE.md
-      - name: Test upgrade from the Rust-backed compiler and rollback
+      - name: Test upgrade and rollback from both published Windows packages
         run: |
-          .\tools\test_windows_preview_migration.ps1 -Package target/azravibe-windows-x64-native-preview.zip -FallbackCompiler target/release/azra.exe
+          .\tools\test_windows_public_upgrade.ps1 -Package target/azravibe-windows-x64-native-preview.zip
       - uses: actions/upload-artifact@v4
         with:
           name: azravibe-windows-x64-native-candidate
