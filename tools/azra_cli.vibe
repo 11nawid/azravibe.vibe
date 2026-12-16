@@ -117,8 +117,10 @@ define cli_build with path, out, force_runtime:
     set functions to empty map
     for each ins in code:
         if key "op" of ins equals "funcdef":
-            set function_name to key "arg" of ins
-            set key function_name of functions to true
+            note: A bare zero-argument function is an implicit call, not a callback.
+            if length of key "params" of ins greater_than 0:
+                set function_name to key "arg" of ins
+                set key function_name of functions to true
     for each ins in code:
         set opcode to key "op" of ins
         if opcode equals "tryon" or opcode equals "raise" or opcode equals "removevalue" or opcode equals "removekey":

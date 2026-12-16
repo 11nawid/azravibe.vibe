@@ -142,6 +142,9 @@ define build_console_exe with message:
 set cli_data_size to 0
 
 define collect_vars with code, base_rva:
+    give back collect_vars_stride with code, base_rva, 8
+
+define collect_vars_stride with code, base_rva, stride:
     set var_map to empty map
     set var_count to 0
     set fn_at to empty map
@@ -170,7 +173,7 @@ define collect_vars with code, base_rva:
                 if has_var_map_slot equals false:
                     add 1 to var_count
                     set vi2 to var_count - 1
-                    set slot_rva to base_rva + vi2 * 8
+                    set slot_rva to base_rva + vi2 * stride
                     set key full of var_map to 5368709120 + slot_rva
     set ci to 0
     set cur_fn to ""
@@ -191,7 +194,7 @@ define collect_vars with code, base_rva:
             if has_var_map_slot equals false:
                 add 1 to var_count
                 set vi2 to var_count - 1
-                set slot_rva to base_rva + vi2 * 8
+                set slot_rva to base_rva + vi2 * stride
                 set key full of var_map to 5368709120 + slot_rva
     give back var_map
 
@@ -199,7 +202,11 @@ define build_multi_exe with code:
     set dll_specs to build_dll_specs with code
     set imp0 to build_multi_imports with dll_specs, 32768
     set data_rva0 to key "data_rva" of imp0
-    set var_map0 to collect_vars with code, data_rva0 + 1536
+    set stride to 8
+    set iat0 to key "iat" of imp0
+    if iat0 has key "DefWindowProcA":
+        set stride to 16
+    set var_map0 to collect_vars_stride with code, data_rva0 + 1536, stride
     set jump_map to empty map
     set tmp_map to empty map
     set tmp_data to empty list
@@ -221,7 +228,7 @@ define build_multi_exe with code:
 
     set imp to build_multi_imports with dll_specs, idata_rva
     set data_rva to key "data_rva" of imp
-    set var_map to collect_vars with code, data_rva + 1536
+    set var_map to collect_vars_stride with code, data_rva + 1536, stride
     set buf_va to 5368709120 + data_rva + 40
     set native to emit_native_bytecode_ex with folded, strmap, jump_map, var_map, buf_va, data_rva, data_rva + 8, key "iat" of imp, data_rva
 

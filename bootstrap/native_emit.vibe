@@ -133,6 +133,31 @@ define emit_native_bytecode with code, strmap, jump_map, var_map, buffer_va, han
     set key "ExitProcess" of iat_map to iat_exit
     give back emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_map, 8448
 
+note: Inline exact parameter-forwarding GUI wrappers so Win32 strings
+note: keep their pointer and length instead of crossing the numeric ABI.
+define native_gui_alias with code, definition:
+    set at to key "addr" of definition
+    set params to key "params" of definition
+    for each parameter in params:
+        set item_at to item at of code
+        if key "op" of item_at not_equals "load" or key "arg" of item_at not_equals parameter:
+            give back ""
+        add 1 to at
+    set invoke to item at of code
+    set tag to key "op" of invoke
+    if tag equals "call":
+        if key "count" of invoke not_equals length of params:
+            give back ""
+    otherwise:
+        if tag not_equals "load" or length of params not_equals 0:
+            give back ""
+    set target to key "arg" of invoke
+    if target starts with "gui_":
+        set ret to item at + 1 of code
+        if key "op" of ret equals "ret":
+            give back target
+    give back ""
+
 define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, handle_slot, written_slot, iat_map, data_rva:
     set native to empty list
     set has_gui to iat_map has key "DefWindowProcA"
@@ -187,10 +212,16 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                 set key key "arg" of ins of global_names to true
     set cur_func to ""
     set str_vars to empty map
+    set string_slots to empty map
+    set gui_aliases to empty map
     for each ins in code:
         if key "op" of ins equals "funcdef":
             set fn_nm to key "arg" of ins
             set key fn_nm of func_map to ins
+            if has_gui equals true:
+                set gui_target to native_gui_alias with code, ins
+                if gui_target not_equals "":
+                    set key fn_nm of gui_aliases to gui_target
             set fn_ad to key "addr" of ins
             set fak to to json fn_ad
             set key fak of fn_at to fn_nm
@@ -416,17 +447,30 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
             if length of tstack greater_than 0:
                 remove item length of tstack from tstack
         if op equals "store":
-            emit_byte with native, 88
             set name to key "arg" of ins
             set slot_va to var_slot_va with name, cur_func, var_map, global_names
             set slot_rva to slot_va - 5368709120
+            if has_gui equals true:
+                set stored_string to false
+                if length of tstack greater_than 0:
+                    if last item of tstack equals "s":
+                        set stored_string to true
+                set string_key to "s" + slot_rva
+                set key string_key of string_slots to stored_string
+                if stored_string equals true:
+                    emit_byte with native, 88
+                    emit_store_rip_rax with native, slot_rva + 8
+            emit_byte with native, 88
             emit_store_rip_rax with native, slot_rva
             if length of tstack greater_than 0:
                 remove item length of tstack from tstack
         if op equals "load":
             set name to key "arg" of ins
             set empty_types to empty list
-            set handled_load to emit_gui_dispatch with native, name, empty_types, data_rva, iat_map, wndproc_rva, tstack
+            set dispatch_name to name
+            if gui_aliases has key name:
+                set dispatch_name to key name of gui_aliases
+            set handled_load to emit_gui_dispatch with native, dispatch_name, empty_types, data_rva, iat_map, wndproc_rva, tstack
             if handled_load equals false:
                 if func_map has key name:
                     set fdef0 to key name of func_map
@@ -443,7 +487,12 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
                     set slot_rva to slot_va - 5368709120
                     emit_load_rip_rax with native, slot_rva
                     emit_byte with native, 80
-                    if str_vars has key name:
+                    set string_key to "s" + slot_rva
+                    if key string_key of string_slots equals true:
+                        emit_load_rip_rax with native, slot_rva + 8
+                        emit_byte with native, 80
+                        add "s" to tstack
+                    otherwise if str_vars has key name:
                         emit_movabs_rax with native, 0
                         emit_byte with native, 80
                         add "s" to tstack
@@ -477,7 +526,12 @@ define emit_native_bytecode_ex with code, strmap, jump_map, var_map, buffer_va, 
             while ri greater_than= 1:
                 add item ri of arg_types to rev_types
                 subtract 1 from ri
-            set handled to emit_gui_dispatch with native, cname, rev_types, data_rva, iat_map, wndproc_rva, tstack
+            set dispatch_name to cname
+            if gui_aliases has key cname:
+                set alias_def to key cname of func_map
+                if nargs equals length of key "params" of alias_def:
+                    set dispatch_name to key cname of gui_aliases
+            set handled to emit_gui_dispatch with native, dispatch_name, rev_types, data_rva, iat_map, wndproc_rva, tstack
             if handled equals false:
                 if iat_map has key cname:
                     emit_win64_call_via_slots with native, key cname of iat_map, nargs, rev_types, data_rva + 232
