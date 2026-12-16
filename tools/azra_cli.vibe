@@ -17,6 +17,7 @@ define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
+    say "  azra FILE [run options]       run a .vibe file directly"
     say "  azra run FILE [--vm] [--trigger EVENT] [--ticks N]  compile and execute a .vibe program"
     say "  azra serve FILE [--port PORT]     serve a local HTTP app on 127.0.0.1"
     say "  azra gui FILE [--port PORT] [--no-open]   serve a local app and open it in your browser"
@@ -183,6 +184,54 @@ define cli_run with path, triggers, use_vm, ticks:
     set code to compile_runtime_file with source, path
     execute_with_origins with code
 
+define cli_run_args with argv, first:
+    set count to length of argv
+    set path to ""
+    set triggers to empty list
+    set use_vm to false
+    set ticks to 0
+    set index to first
+    while index less_than= count:
+        set arg to item index of argv
+        add 1 to index
+        if arg equals "--vm":
+            set use_vm to true
+            skip next
+        if arg equals "--ticks" or arg starts with "--ticks=":
+            if arg equals "--ticks":
+                if index greater_than count:
+                    error "--ticks requires a whole number"
+                set raw_ticks to item index of argv
+                add 1 to index
+            otherwise:
+                set parts to split arg by "="
+                remove item 1 from parts
+                set raw_ticks to join parts with "="
+            set ticks to event_uint with raw_ticks, 1000000
+            if ticks less_than 0:
+                error "--ticks requires a whole number from 0 to 1000000"
+            skip next
+        if arg equals "--trigger":
+            if index greater_than count:
+                error "--trigger requires an event phrase"
+            add item index of argv to triggers
+            add 1 to index
+            skip next
+        if arg starts with "--trigger=":
+            set parts to split arg by "="
+            remove item 1 from parts
+            add join parts with "=" to triggers
+            skip next
+        if arg starts with "--":
+            error "unsupported run option: " + arg
+        if path not_equals "":
+            error "unexpected run argument: " + arg
+        set path to arg
+    if path equals "":
+        error "usage: azra run FILE [--vm] [--trigger EVENT] [--ticks N]"
+    cli_run with path, triggers, use_vm, ticks
+    give back 0
+
 define cli_format with argv:
     set count to length of argv
     if count less_than 2 or count greater_than 3:
@@ -232,7 +281,7 @@ define main with argv:
     if command equals "help" or command equals "--help" or command equals "-h":
         print_help with
         give back 0
-    if command equals "--version" or command equals "version":
+    if command equals "--version" or command equals "-v" or command equals "version":
         print_version with
         give back 0
     if command equals "bootstrap":
@@ -351,51 +400,7 @@ define main with argv:
                 give back 0
         error "usage: azra check FILE or azra check --source FILE SNAPSHOT"
     if command equals "run":
-        set path to ""
-        set triggers to empty list
-        set use_vm to false
-        set ticks to 0
-        set index to 2
-        while index less_than= count:
-            set arg to item index of argv
-            add 1 to index
-            if arg equals "--vm":
-                set use_vm to true
-                skip next
-            if arg equals "--ticks" or arg starts with "--ticks=":
-                if arg equals "--ticks":
-                    if index greater_than count:
-                        error "--ticks requires a whole number"
-                    set raw_ticks to item index of argv
-                    add 1 to index
-                otherwise:
-                    set parts to split arg by "="
-                    remove item 1 from parts
-                    set raw_ticks to join parts with "="
-                set ticks to event_uint with raw_ticks, 1000000
-                if ticks less_than 0:
-                    error "--ticks requires a whole number from 0 to 1000000"
-                skip next
-            if arg equals "--trigger":
-                if index greater_than count:
-                    error "--trigger requires an event phrase"
-                add item index of argv to triggers
-                add 1 to index
-                skip next
-            if arg starts with "--trigger=":
-                set parts to split arg by "="
-                remove item 1 from parts
-                add join parts with "=" to triggers
-                skip next
-            if arg starts with "--":
-                error "unsupported run option: " + arg
-            if path not_equals "":
-                error "unexpected run argument: " + arg
-            set path to arg
-        if path equals "":
-            error "usage: azra run FILE [--vm] [--trigger EVENT] [--ticks N]"
-        cli_run with path, triggers, use_vm, ticks
-        give back 0
+        give back cli_run_args with argv, 2
     if command equals "serve":
         give back cli_serve with argv, false
     if command equals "gui":
@@ -405,6 +410,11 @@ define main with argv:
     if command equals "build":
         set ignored_result to cli_build_args with argv
         give back 0
+    set lower to lowercase of command
+    set fields to split lower by "."
+    if length of fields greater_than 1:
+        if last item of fields equals "vibe":
+            give back cli_run_args with argv, 1
     error "unknown command: " + command + "; run azra --help"
 
 cli_start with

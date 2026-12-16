@@ -39,6 +39,8 @@ function Assert-Smoke([bool]$Against, [string]$Message) {
 }
 $version = Invoke-Smoke $Compiler @('--version')
 Assert-Smoke ($version.Exit -eq 0 -and $version.Text -match '^Azravibe \S+ \(native Windows x64 preview\)$') 'native version'
+$shortVersion = Invoke-Smoke $Compiler @('-v')
+Assert-Smoke ($shortVersion.Exit -eq 0 -and $shortVersion.Text -ceq $version.Text) 'short version flag matches --version'
 $eval = Invoke-Smoke $Compiler @('eval','say "hello from eval"')
 Assert-Smoke ($eval.Exit -eq 0 -and $eval.Text -ceq 'hello from eval') 'quoted eval'
 $evalParts = Invoke-Smoke $Compiler @('eval','say','40','+','2')
@@ -85,6 +87,18 @@ $again = Invoke-Smoke $Compiler @('fmt',$file,'--check')
 Assert-Smoke ($again.Exit -eq 0 -and [IO.File]::ReadAllText($file) -ceq $expected) 'formatter is idempotent'
 $run = Invoke-Smoke $Compiler @('run',$file)
 Assert-Smoke ($run.Exit -eq 0 -and ($run.Text -replace '\r\n', $lf) -ceq ('inside'+$lf+'outside')) 'spaced source path and unchanged program output'
+$direct = Invoke-Smoke $Compiler @($file)
+Assert-Smoke ($direct.Exit -eq 0 -and $direct.Text -ceq $run.Text) 'direct invocation matches run for a source path with spaces'
+$eventFile = Join-Path $stage 'mixed case event.VIBE'
+[IO.File]::WriteAllText($eventFile, @('say "loaded"','when start:','    say "started"','when key space:','    say "pressed"') -join $lf)
+$directEvent = Invoke-Smoke $Compiler @($eventFile,'--trigger=key space')
+$explicitEvent = Invoke-Smoke $Compiler @('run',$eventFile,'--trigger=key space')
+Assert-Smoke ($directEvent.Exit -eq 0 -and $explicitEvent.Exit -eq 0 -and
+    $directEvent.Text -ceq $explicitEvent.Text -and $directEvent.Text -like '*pressed*') 'direct mixed-case source invocation preserves event flags'
+$noDirect = Invoke-Smoke $Compiler @('missing.vibe')
+Assert-Smoke ($noDirect.Exit -ne 0 -and $noDirect.Text -like '*source file not found*') 'a missing direct source gets a file diagnostic'
+$badDirect = Invoke-Smoke $Compiler @($file,'--not-a-run-option')
+Assert-Smoke ($badDirect.Exit -ne 0 -and $badDirect.Text -like '*unsupported run option*' -and $badDirect.Text -notlike '*inside*') 'direct invocation validates options before running'
 $vmBefore = Invoke-Smoke $Compiler @('run','--vm',$file)
 $vmAfter = Invoke-Smoke $Compiler @('run',$file,'--vm')
 Assert-Smoke ($vmBefore.Exit -eq 0 -and $vmAfter.Exit -eq 0 -and $vmBefore.Text -ceq $run.Text -and $vmAfter.Text -ceq $run.Text) 'legacy run --vm flag works in either order'

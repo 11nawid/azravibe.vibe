@@ -150,6 +150,7 @@ cargo test                                 # run all tests
 | Command | What it does |
 |---|---|
 | `azra run` / `azra check` / `azra eval` | Run your app, check it for mistakes, or try one line |
+| `azra app.vibe` | Run a script directly without typing `run` |
 | `azra repl` / bare `azra` | Friendly try-it-now mode (`:help`, `:vars`, `:reset`) |
 | `azra init`, `azra pkg ...` | Start a project and add extra tools |
 | `azra test [path]` | Run tests written in Azravibe (`test "name":`) |

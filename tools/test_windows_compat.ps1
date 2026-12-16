@@ -139,6 +139,10 @@ try {
     Result 'startup and repeated event triggers match Rust' ($left.Exit -eq 0 -and $right.Exit -eq 0 -and ($left.Text -replace '
 ',"`n") -ceq $expected -and ($right.Text -replace '
 ',"`n") -ceq $expected) "Rust=$($left.Exit) ($($left.Text)); native=$($right.Exit) ($($right.Text))"
+    $directArgs = @('events.vibe','--trigger',' KEY   space.','--trigger=key "space"')
+    $legacyDirect = Run-Case $Reference $directArgs
+    $nativeDirect = Run-Case $Native $directArgs
+    Result 'direct .vibe invocation dispatches the same events as Rust' ($legacyDirect.Exit -eq 0 -and $nativeDirect.Exit -eq 0 -and ($legacyDirect.Text -replace '\r\n', "`n") -ceq $expected -and ($nativeDirect.Text -replace '\r\n', "`n") -ceq $expected) "Rust=$($legacyDirect.Exit) ($($legacyDirect.Text)); native=$($nativeDirect.Exit) ($($nativeDirect.Text))"
     $missingEvent = Run-Case $Native @('run','events.vibe','--trigger','missing')
     Result 'unknown event reports an error after startup' ($missingEvent.Exit -eq 1 -and $missingEvent.Text -like '*start 3*no event handler matches missing*') "$($missingEvent.Exit) ($($missingEvent.Text))"
     $noPhrase = Run-Case $Native @('run','events.vibe','--trigger')
