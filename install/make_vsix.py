@@ -1,5 +1,6 @@
 """Build install/azra-vibe.vsix from editors/vscode without npm/vsce."""
 
+import json
 import os
 import zipfile
 
@@ -8,10 +9,13 @@ ROOT = os.path.dirname(HERE)
 EXT = os.path.join(ROOT, "editors", "vscode")
 OUT = os.path.join(HERE, "azra-vibe.vsix")
 
-MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
+with open(os.path.join(EXT, "package.json"), encoding="utf-8") as package_file:
+    VERSION = json.load(package_file)["version"]
+
+MANIFEST = f"""<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Language="en-US" Id="azra-vibe" Version="0.0.9" Publisher="azravibe" />
+    <Identity Language="en-US" Id="azra-vibe" Version="{VERSION}" Publisher="azravibe" />
     <DisplayName>Azravibe (.vibe) Language Support</DisplayName>
     <Description>Syntax highlighting and language server support for Azravibe.</Description>
     <Tags>azra,vibe,programming-language</Tags>
@@ -37,10 +41,10 @@ CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as zf:
     zf.writestr("extension.vsixmanifest", MANIFEST)
     zf.writestr("[Content_Types].xml", CONTENT_TYPES)
-    for base, _dirs, files in os.walk(EXT):
-        for name in files:
-            path = os.path.join(base, name)
-            rel = os.path.relpath(path, EXT).replace("\\", "/")
-            zf.write(path, "extension/" + rel)
+    for rel in (
+        "package.json", "extension.js", "language-configuration.json",
+        "README.md", "syntaxes/vibe.tmLanguage.json",
+    ):
+        zf.write(os.path.join(EXT, rel), "extension/" + rel)
 
 print("wrote", OUT, os.path.getsize(OUT))

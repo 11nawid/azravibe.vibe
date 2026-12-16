@@ -71,6 +71,13 @@ jobs:
             Start-Sleep -Seconds 1
           }
           .\tools\smoke_windows_preview_package.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -RequireRustAbsent
+      - name: Check VS Code Run with the self-hosted compiler
+        shell: pwsh
+        run: |
+          $editorBin = Join-Path $env:RUNNER_TEMP 'Azravibe editor smoke'
+          $editorCompiler = .\install\install-native-preview.ps1 -Package preview/azravibe-windows-x64-native-preview.zip -InstallDir $editorBin
+          node .\tools\test_vscode_extension.cjs $editorCompiler
+          if ($LASTEXITCODE -ne 0) { throw 'VS Code smoke test failed.' }
       - uses: actions/upload-artifact@v4
         with:
           name: azravibe-windows-x64-native-preview

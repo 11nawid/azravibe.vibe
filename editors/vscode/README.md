@@ -1,18 +1,13 @@
 # Azravibe VS Code extension
 
-Provides `.vibe` syntax highlighting, an `azra-lsp` language client (diagnostics,
-completion, hover, go-to-definition, formatting) and **Azravibe: Run Current File**.
+The packaged extension adds syntax highlighting for `.vibe` files and the
+**Azravibe: Run Current File** command. Both work with the self-hosted Windows
+compiler. If it isn't on PATH, set `azra.executable` to the executable's full
+path in VS Code settings. The command uses the saved file on disk.
 
-## Install from source
+To install the package, choose **Extensions: Install from VSIX** in VS Code
+and select `install/azra-vibe.vsix` from this repository.
 
-```bash
-cargo build --release --bin azra-lsp
-cd editors/vscode
-npm install
-npm run compile   # optional: the extension is plain JS
-code --install-extension .
-```
-
-Set `azra.languageServer` to the full path of `azra-lsp` if it is not on `PATH`.
-
-Website: https://azravibe.com/vibe
+Language server features are optional. They currently require both the
+`vscode-languageclient` dependency and a compiler that advertises `lsp`.
+The standalone VSIX does not include that dependency.
