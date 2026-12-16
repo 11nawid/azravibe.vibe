@@ -289,3 +289,7 @@ handling, it can include the Azravibe runtime in the same executable. Use
 time and includes the expanded source (up to 8 MiB); it does not hide the source
 or bundle data files opened by the program at runtime. The generated app needs
 neither Rust nor a separate Azravibe installation.
+
+The preview's `azra run program.vibe` also runs top-level `when game starts:`
+handlers. Pass `--trigger "event phrase"` multiple times to run named handlers
+in order. This is CLI event dispatch, not frame ticks or timed handlers.

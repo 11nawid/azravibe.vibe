@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 function Fixture($name, $lines) {
     [IO.File]::WriteAllText((Join-Path $stage $name), (($lines -join "\n") + "\n").Replace('\n', [string][char]10))
 }
+Fixture 'events.vibe' @('set count to 1','say "loaded"','when game starts:','    add 2 to count','','    say "start", count','when key "space" with payload:','    say "press", count, payload','    add 1 to count','when key space:','    say "after", count')
 Fixture 'hello.vibe' 'say "hello"'
 Fixture 'control.vibe' @('set total to 0','repeat 4 times:', '    add 3 to total','say total')
 Fixture 'hash_comments.vibe' @('say 42 # 999','say "literal # sign" # "ignored','say 17# 999','if true: # "not a string','    say 2')
@@ -124,6 +125,19 @@ try {
         }
         Result "run $file" ($a.Exit -eq 0 -and $b.Exit -eq 0 -and ($a.Text -replace '\r\n',[string][char]10) -ceq $case[1] -and ($b.Text -replace '\r\n',[string][char]10) -ceq $case[1]) "expected $($case[1]); Rust=$($a.Exit) ($($a.Text)); native=$($b.Exit) ($($b.Text))"
     }
+    $events = @('run','events.vibe','--trigger',' KEY   space.','--trigger=key "space"')
+    $left = Run-Case $Reference $events
+    $right = Run-Case $Native $events
+    $expected = @('loaded','start 3','press 3 null','after 4','press 4 null','after 5') -join "`n"
+    Result 'startup and repeated event triggers match Rust' ($left.Exit -eq 0 -and $right.Exit -eq 0 -and ($left.Text -replace '
+',"`n") -ceq $expected -and ($right.Text -replace '
+',"`n") -ceq $expected) "Rust=$($left.Exit) ($($left.Text)); native=$($right.Exit) ($($right.Text))"
+    $missingEvent = Run-Case $Native @('run','events.vibe','--trigger','missing')
+    Result 'unknown event reports an error after startup' ($missingEvent.Exit -eq 1 -and $missingEvent.Text -like '*start 3*no event handler matches missing*') "$($missingEvent.Exit) ($($missingEvent.Text))"
+    $noPhrase = Run-Case $Native @('run','events.vibe','--trigger')
+    Result 'trigger requires a phrase' ($noPhrase.Exit -gt 0 -and $noPhrase.Text -like '*requires an event phrase*') "$($noPhrase.Exit) ($($noPhrase.Text))"
+    $vmOnly = Run-Case $Native @('run','events.vibe','--vm','--trigger','missing')
+    Result 'explicit VM mode does not dispatch events' ($vmOnly.Exit -eq 0 -and $vmOnly.Text -ceq 'loaded') "$($vmOnly.Exit) ($($vmOnly.Text))"
     $badContainsRef = Run-Case $Reference @('run','invalid_contains.vibe')
     $badContainsNative = Run-Case $Native @('run','invalid_contains.vibe')
     Result 'invalid contains exits normally with an error' ($badContainsRef.Exit -gt 0 -and $badContainsNative.Exit -gt 0 -and $badContainsNative.Text -like '*contains requires*') "Rust=$($badContainsRef.Exit); native=$($badContainsNative.Exit) ($($badContainsNative.Text))"

@@ -339,10 +339,17 @@ define execute_at with code, st, start:
                 push_to with st, nothing
             add 1 to pc
             skip next
-        if op equals "store":
+        if op equals "store" or op equals "event_store":
             set envmap to key "env" of st
             set name to key "arg" of ins
             set value to pop_from with st
+            if op equals "event_store":
+                set scope to envmap
+                while scope not_equals nothing:
+                    if scope has key name:
+                        set envmap to scope
+                        stop loop
+                    set scope to key "__parent" of scope
             set key name of envmap to value
             add 1 to pc
             skip next
@@ -377,7 +384,7 @@ define execute_at with code, st, start:
         if op equals "jmp":
             set pc to key "arg" of ins
             skip next
-        if op equals "addto":
+        if op equals "addto" or op equals "event_addto":
             set envmap to key "env" of st
             set name to key "arg" of ins
             set v to pop_from with st
@@ -387,6 +394,8 @@ define execute_at with code, st, start:
                 set known2 to cur_env has key name
                 if known2 equals true:
                     set cur to key name of cur_env
+                    if op equals "event_addto":
+                        set envmap to cur_env
                     stop loop
                 set cur_env to key "__parent" of cur_env
             add v to cur

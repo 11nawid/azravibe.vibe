@@ -1,0 +1,141 @@
+note: Lower top-level CLI event handlers into functions sharing the main VM session.
+define event_normalize with phrase:
+    set spaced to replace "\t" with " " in phrase
+    set spaced to replace "\r" with " " in spaced
+    set spaced to replace "\n" with " " in spaced
+    set parts to empty list
+    for each part in split spaced by " ":
+        if part not_equals "":
+            add part to parts
+    set collapsed to join parts with " "
+    set chars to split collapsed by ""
+    while length of chars greater_than 0:
+        if last item of chars not_equals ".":
+            stop loop
+        remove item length of chars from chars
+    set trimmed to join chars with ""
+    set cleaned to replace "'" with "" in trimmed
+    set cleaned to replace "\"" with "" in cleaned
+    give back lowercase of cleaned
+
+define event_line with words:
+    set result to empty map
+    set key "words" of result to words
+    set key "indent" of result to 0
+    give back result
+
+define event_emit_calls with lines, handlers, phrase, required:
+    set normalized to event_normalize with phrase
+    set matched to false
+    for each handler in handlers:
+        if key "phrase" of handler equals normalized:
+            set matched to true
+            set words to empty list
+            add key "name" of handler to words
+            add "with" to words
+            repeat key "arity" of handler times:
+                add "null" to words
+            add event_line with words to lines
+    if required equals true and matched equals false:
+        set reason to "no event handler matches " + phrase
+        set message to to json reason
+        set words to "error", message
+        add event_line with words to lines
+
+define event_compile_run with source, path, triggers, run_start:
+    set loaded to resolve_runtime_file with source, path
+    set lines to tokenize_source with key "source" of loaded
+    set origins to key "origins" of loaded
+    set result to empty list
+    set handlers to empty list
+    set declared to empty map
+    set event_names to empty map
+    for each ln in lines:
+        set ws to key "words" of ln
+        if length of ws greater_than 1:
+            if item 1 of ws equals "define":
+                set name to item 2 of ws
+                set key name of declared to true
+    set index to 0
+    set serial to 0
+    set in_handler to false
+    for each ln in lines:
+        add 1 to index
+        set ws to key "words" of ln
+        set original to item index of origins
+        if original not_equals nothing:
+            set key "origin" of ln to original
+        if length of ws equals 0:
+            if in_handler equals true:
+                set key "indent" of ln to 4
+            add ln to result
+            skip next
+        if key "indent" of ln equals 0:
+            set in_handler to false
+        if item 1 of ws not_equals "when":
+            add ln to result
+            skip next
+        if key "indent" of ln not_equals 0:
+            error "the native CLI supports top-level when handlers only"
+        set in_handler to true
+        set params to empty list
+        set phrase_parts to empty list
+        set parameters_started to false
+        repeat with k from 2 to length of ws:
+            set part to item k of ws
+            if part equals "with" and k less_than length of ws:
+                set parameters_started to true
+                skip next
+            if parameters_started equals true:
+                add part to params
+            otherwise:
+                add part to phrase_parts
+        if length of phrase_parts equals 0:
+            error "expected an event phrase after when"
+        set name to ""
+        while name equals "":
+            add 1 to serial
+            set candidate to "__azra_cli_when_" + serial
+            if declared has key candidate:
+                skip next
+            set name to candidate
+        set lowered to "define", name, "with"
+        for each param in params:
+            add param to lowered
+        set key "words" of ln to lowered
+        add ln to result
+        set handler to empty map
+        set key "phrase" of handler to event_normalize with join phrase_parts with " "
+        set key "name" of handler to name
+        set key name of event_names to true
+        set key "arity" of handler to length of params
+        add handler to handlers
+    if run_start equals true:
+        event_emit_calls with result, handlers, "game starts", false
+        for each phrase in triggers:
+            event_emit_calls with result, handlers, phrase, true
+    set code to compile_source_lines with result
+    if length of handlers equals 0:
+        give back code
+    set positions to empty list
+    for each ins in code:
+        if key "op" of ins not_equals "funcdef":
+            stop loop
+        add ins to positions
+    repeat with i from 1 to length of positions:
+        set fn to item i of positions
+        set name to key "arg" of fn
+        if event_names has key name:
+            set begin to key "addr" of fn
+            set stop_at to length of code
+            if i less_than length of positions:
+                set next_fn to item i + 1 of positions
+                set stop_at to key "addr" of next_fn
+                subtract 1 from stop_at
+            repeat with j from begin to stop_at:
+                set ins to item j of code
+                if key "op" of ins equals "store":
+                    set key "op" of ins to "event_store"
+                if key "op" of ins equals "addto":
+                    set key "op" of ins to "event_addto"
+    give back code

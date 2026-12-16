@@ -8,12 +8,13 @@ use "project_tests.vibe"
 use "project_init.vibe"
 use "project_packages.vibe"
 use "repl.vibe"
+use "event_run.vibe"
 
 define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
-    say "  azra run FILE [--vm]          compile and execute a .vibe program"
+    say "  azra run FILE [--vm] [--trigger EVENT]  compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
@@ -152,8 +153,13 @@ define cli_start with:
         give back 0
     main with cli_args with
 
-define cli_run with path:
+define cli_run with path, triggers, use_vm:
     set source to cli_read_source with path
+    if use_vm equals false:
+        if source contains "when" or length of triggers greater_than 0:
+            set code to event_compile_run with source, path, triggers, true
+            execute_with_origins with code
+            give back 0
     set code to compile_runtime_file with source, path
     execute_with_origins with code
 
@@ -318,19 +324,34 @@ define main with argv:
         give back 0
     if command equals "run":
         set path to ""
-        if count greater_than 1:
-            repeat with i from 2 to count:
-                set arg to item i of argv
-                if arg equals "--vm":
-                    skip next
-                if arg starts with "--":
-                    error "unsupported run option: " + arg
-                if path not_equals "":
-                    error "unexpected run argument: " + arg
-                set path to arg
+        set triggers to empty list
+        set use_vm to false
+        set index to 2
+        while index less_than= count:
+            set arg to item index of argv
+            add 1 to index
+            if arg equals "--vm":
+                set use_vm to true
+                skip next
+            if arg equals "--trigger":
+                if index greater_than count:
+                    error "--trigger requires an event phrase"
+                add item index of argv to triggers
+                add 1 to index
+                skip next
+            if arg starts with "--trigger=":
+                set parts to split arg by "="
+                remove item 1 from parts
+                add join parts with "=" to triggers
+                skip next
+            if arg starts with "--":
+                error "unsupported run option: " + arg
+            if path not_equals "":
+                error "unexpected run argument: " + arg
+            set path to arg
         if path equals "":
-            error "usage: azra run FILE [--vm]"
-        cli_run with path
+            error "usage: azra run FILE [--vm] [--trigger EVENT]"
+        cli_run with path, triggers, use_vm
         give back 0
     if command equals "build":
         set ignored_result to cli_build_args with argv

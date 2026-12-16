@@ -119,6 +119,15 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($priority -join ',') -cne 'now,later,null') {
             throw "The installed compiler could not use its bundled priority queue: $priority"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'start events.vibe'), @(
+            'set total to 1',
+            'when game starts:', '    add 1 to total',
+            'when demo pressed:', '    add 2 to total', '    say total'
+        ))
+        $eventResult = & $azra run 'start events.vibe' --trigger 'demo pressed' '--trigger=DEMO PRESSED.'
+        if ($LASTEXITCODE -ne 0 -or ($eventResult -join ',') -cne '4,6') {
+            throw "The installed compiler could not run startup and repeated events: $eventResult"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
