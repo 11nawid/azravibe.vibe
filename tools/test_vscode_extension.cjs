@@ -21,6 +21,11 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   let save;
   let change;
   let checks = 0;
+  let previewInstalled = false;
+  let selected = compiler;
+  let warnings = 0;
+  let notices = 0;
+  const preview = join(folder, 'AzravibePreview', 'bin', 'azra.exe');
   const doc = {
     uri: { scheme: 'file', toString: () => file }, fileName: file, languageId: 'vibe',
     lineCount: 2, version: 1, isDirty: false, lineAt: (line) => ({ range: { line } }),
@@ -28,7 +33,14 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   const vscode = {
     workspace: {
       isTrusted: trusted,
-      getConfiguration: () => ({ get: (name, fallback) => name === 'executable' ? compiler : fallback }),
+      getConfiguration: () => ({
+        get: (name, fallback) => name === 'executable' ? selected : fallback,
+        update: async (name, value, target) => {
+          assert.equal(name, 'executable');
+          assert.equal(target, 1);
+          selected = value;
+        },
+      }),
       onDidSaveTextDocument: (handler) => { save = handler; },
       onDidChangeTextDocument: (handler) => { change = handler; },
       onDidCloseTextDocument() {},
@@ -36,7 +48,12 @@ async function check(clientPresent, supportsLsp, trusted = true) {
       getWorkspaceFolder: () => undefined,
       createFileSystemWatcher: () => ({ dispose() {} }),
     },
-    window: { activeTextEditor: { document: doc }, onDidChangeActiveTextEditor() {} },
+    window: {
+      activeTextEditor: { document: doc }, onDidChangeActiveTextEditor() {},
+      showWarningMessage: () => { warnings++; },
+      showInformationMessage: () => { notices++; },
+    },
+    ConfigurationTarget: { Global: 1 },
     languages: { createDiagnosticCollection: () => ({
       set: (_uri, entries) => { diagnostics = entries; },
       delete: () => { diagnostics = []; },
@@ -61,6 +78,10 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   };
   const mockedRequire = (id) => {
     if (id === 'vscode') return vscode;
+    if (id === 'node:fs') return { statSync: (path) => {
+      assert.equal(path, preview);
+      return previewInstalled ? { isFile: () => true } : undefined;
+    } };
     if (id === 'node:child_process') return {
       execFile: (executable, args, _options, done) => {
         assert.equal(executable, compiler);
@@ -88,7 +109,8 @@ async function check(clientPresent, supportsLsp, trusted = true) {
     throw Object.assign(new Error('Not packaged'), { code: 'MODULE_NOT_FOUND' });
   };
   const module = { exports: {} };
-  vm.runInNewContext(source, { require: mockedRequire, module, process });
+  vm.runInNewContext(source, { require: mockedRequire, module,
+    process: { platform: 'win32', env: { LOCALAPPDATA: folder } } });
   module.exports.activate(context);
   if (!trusted) {
     assert.equal(registered.size, 0);
@@ -124,6 +146,15 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   } else {
     assert.equal(checks, 0, 'The language server owns diagnostics when available');
   }
+  const selectPreview = registered.get('azra.useWindowsPreview');
+  assert.equal(selected, compiler, 'Activating must preserve the existing compiler');
+  await selectPreview();
+  assert.equal(warnings, 1);
+  assert.equal(selected, compiler);
+  previewInstalled = true;
+  await selectPreview();
+  assert.equal(notices, 1);
+  assert.equal(selected, preview);
   await module.exports.deactivate();
 }
 

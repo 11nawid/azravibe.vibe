@@ -21,6 +21,8 @@ settings. You can still compare the ZIP's SHA-256 from
 and run its `azra.exe` directly, if permitted by your device policy.
 
 For VS Code, choose **Extensions: Install from VSIX** and open the included
-`Azravibe.vsix`. Point the `azra.executable` setting at the full executable
-path printed by the installer. The extension can run saved files and show
-errors on save, but this preview does not include a full language server.
+`Azravibe.vsix`. Then run **Azravibe: Use Windows Preview** from the Command
+Palette. This selects the preview in VS Code only. If you installed it in a
+custom folder, set `azra.executable` to the full path printed by the installer.
+To switch back, reset that setting. The extension runs saved files and shows
+errors on save; the preview does not include a full language server.

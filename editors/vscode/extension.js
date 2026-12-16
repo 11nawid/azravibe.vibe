@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const { execFile } = require('node:child_process');
-const { dirname, normalize, resolve } = require('node:path');
+const { statSync } = require('node:fs');
+const { dirname, join, normalize, resolve } = require('node:path');
 
 let client;
 let active = false;
@@ -87,6 +88,21 @@ function activate(context) {
     .get('executable', 'azra');
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('azra.useWindowsPreview', async () => {
+      const local = process.platform === 'win32' && process.env.LOCALAPPDATA;
+      const path = local && join(local, 'AzravibePreview', 'bin', 'azra.exe');
+      if (!path || !statSync(path, { throwIfNoEntry: false })?.isFile()) {
+        vscode.window.showWarningMessage('Install the Windows preview to its default folder, or set azra.executable to a custom install path.');
+        return;
+      }
+      const settings = vscode.workspace.getConfiguration('azra');
+      await settings.update('executable', path, vscode.ConfigurationTarget.Global);
+      if (settings.get('executable') !== path) {
+        vscode.window.showWarningMessage('The preview is selected in user settings, but this workspace overrides azra.executable.');
+      } else {
+        vscode.window.showInformationMessage('Azravibe Windows preview selected for VS Code.');
+      }
+    }),
     vscode.commands.registerCommand('azra.runFile', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.document.languageId !== 'vibe' || editor.document.uri.scheme !== 'file') {
