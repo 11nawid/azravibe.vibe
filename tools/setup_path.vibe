@@ -1,0 +1,52 @@
+note: setup-path changes only the Windows user PATH, and only when explicitly run.
+define setup_path_match_key with path:
+    set normalized to trim of path
+    set normalized to lowercase of normalized
+    set normalized to replace "/" with "\\" in normalized
+    set normalized to replace "\"" with "" in normalized
+    set parts to split normalized by "\\"
+    while length of parts greater_than 1:
+        if last item of parts not_equals "":
+            stop loop
+        remove item length of parts from parts
+    give back join parts with "\\"
+
+define cli_setup_path with argv:
+    set dry_run to false
+    if length of argv equals 2:
+        if item 2 of argv equals "--dry-run":
+            set dry_run to true
+    if length of argv not_equals 1 and dry_run equals false:
+        error "usage: azra setup-path [--dry-run]"
+    set exe_path to __azra_win_path with 1
+    if exe_path equals "":
+        error "could not find the running compiler"
+    set directory to dir_of with exe_path
+    set directory to replace "/" with "\\" in directory
+    if directory equals "" or directory contains ";" or directory contains "\"" or directory contains "%":
+        error "compiler directory cannot safely be added to PATH"
+    set current to __azra_win_path with 2
+    if current equals null:
+        error "could not read Windows user PATH"
+    set wanted to setup_path_match_key with directory
+    for each entry in split current by ";":
+        set entry_key to setup_path_match_key with entry
+        if entry_key equals wanted:
+            say "Azravibe is already on your user PATH: " + directory
+            give back 0
+    if dry_run equals true:
+        say "Would add to your Windows user PATH: " + directory
+        give back 0
+    set updated to directory
+    if current not_equals "":
+        set segments to current, directory
+        set updated to join segments with ";"
+    set confirmed to __azra_win_path with 2
+    if confirmed not_equals current:
+        error "Windows user PATH changed meanwhile; try again"
+    set saved to __azra_win_path with 3, updated
+    if saved not_equals 0:
+        error "could not save Windows user PATH (error " + saved + ")"
+    say "Added Azravibe to your Windows user PATH: " + directory
+    say "Sign out and back in if new terminals do not pick up the change."
+    give back 0

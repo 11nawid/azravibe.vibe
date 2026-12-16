@@ -14,16 +14,21 @@ define editor_home:
     if n greater_than= 32768:
         set ignored to gui_free_wide with wide
         give back vm_str with host_lit with ""
-    set size to WideCharToMultiByte with 65001, 0, wide, -1, 0, 0, 0, 0
-    if size less_than 1:
-        set ignored to gui_free_wide with wide
-        give back vm_str with host_lit with ""
-    set target to host_new with size
-    set converted to WideCharToMultiByte with 65001, 0, wide, -1, target, size, 0, 0
+    set target to editor_utf8 with wide
     set ignored to gui_free_wide with wide
-    if converted equals 0:
+    if target equals 0:
         give back vm_str with host_lit with ""
     give back vm_str with target
+
+define editor_utf8 with wide:
+    set size to WideCharToMultiByte with 65001, 0, wide, -1, 0, 0, 0, 0
+    if size less_than 1:
+        give back 0
+    set target to host_new with size
+    set converted to WideCharToMultiByte with 65001, 0, wide, -1, target, size, 0, 0
+    if converted equals 0:
+        give back 0
+    give back target
 
 define editor_wide_path with path:
     note: Extended paths avoid the legacy MAX_PATH limit in nested profiles.

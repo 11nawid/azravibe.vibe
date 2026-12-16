@@ -518,11 +518,13 @@ define host_app_write_exact with handle, addr, count, box:
     give back 1
 
 define host_app_self_path:
-    set path_ptr to host_new with 32768
-    set got to GetModuleFileNameA with 0, path_ptr, 32768
+    set path_ptr to gui_wide_buffer with 32768
+    set got to GetModuleFileNameW with 0, path_ptr, 32768
     if got less_than 1:
+        set ignored to gui_free_wide with path_ptr
         give back 0
     if got greater_than= 32768:
+        set ignored to gui_free_wide with path_ptr
         give back 0
     give back path_ptr
 
@@ -530,7 +532,8 @@ define host_app_read with:
     set self_path to host_app_self_path with
     if self_path equals 0:
         give back -1
-    set handle to CreateFileA with self_path, 2147483648, 1, 0, 3, 128, 0
+    set handle to CreateFileW with self_path, 2147483648, 1, 0, 3, 128, 0
+    set ignored to gui_free_wide with self_path
     if handle equals -1:
         give back -1
     set footer to host_new with 24
@@ -602,12 +605,16 @@ define host_app_pack with dest, source_ptr:
     set suffix to host_str_concat with suffix, "-"
     set suffix to host_str_concat with suffix, tick_text
     set stage to host_str_concat with dest, suffix
-    set copied to CopyFileA with self_path, stage, 1
+    set wide_stage to gui_widen with stage
+    set copied to CopyFileW with self_path, wide_stage, 1
+    set ignored to gui_free_wide with self_path
     if copied equals 0:
+        set ignored to gui_free_wide with wide_stage
         give back 0
-    set handle to CreateFileA with stage, 1073741824, 0, 0, 3, 128, 0
+    set handle to CreateFileW with wide_stage, 1073741824, 0, 0, 3, 128, 0
     if handle equals -1:
-        set ignored_result to DeleteFileA with stage
+        set ignored_result to DeleteFileW with wide_stage
+        set ignored to gui_free_wide with wide_stage
         give back 0
     set pos to SetFilePointer with handle, 0, 0, 2
     set success to 0
@@ -622,10 +629,14 @@ define host_app_pack with dest, source_ptr:
     if closed equals 0:
         set success to 0
     if success equals 1:
-        set moved to MoveFileExA with stage, dest, 1
+        set wide_dest to gui_widen with dest
+        set moved to MoveFileExW with wide_stage, wide_dest, 1
+        set ignored to gui_free_wide with wide_dest
         if moved not_equals 0:
+            set ignored to gui_free_wide with wide_stage
             give back 1
-    set ignored_result to DeleteFileA with stage
+    set ignored_result to DeleteFileW with wide_stage
+    set ignored to gui_free_wide with wide_stage
     give back 0
 
 note: VM tag 6 holds finite binary64 bits.

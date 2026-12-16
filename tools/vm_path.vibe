@@ -1,0 +1,73 @@
+note: Use the Unicode Windows APIs and preserve the registry value's string type.
+set win_path_type to 1
+
+define win_module_path:
+    set wide to gui_wide_buffer with 32768
+    set n to GetModuleFileNameW with 0, wide, 32768
+    set ptr to 0
+    if n greater_than 0:
+        if n less_than 32768:
+            set ptr to editor_utf8 with wide
+    set ignored to gui_free_wide with wide
+    if ptr equals 0:
+        give back vm_str with host_lit with ""
+    give back vm_str with ptr
+
+define win_user_path_read:
+    set wide to gui_wide_buffer with 32768
+    set box to host_new with 32
+    set ignored to host_poke with box, 65536
+    set ignored to host_poke with box + 8, 0
+    set subkey to gui_widen with host_lit with "Environment"
+    set name to gui_widen with host_lit with "Path"
+    note: Sign-extended HKEY_CURRENT_USER; RRF_NOEXPAND | RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ.
+    set code to RegGetValueW with -2147483647, subkey, name, 268435462, box + 8, wide, box
+    set saved_type to host_peek with box + 8
+    set ignored to gui_free_wide with name
+    set ignored to gui_free_wide with subkey
+    set ptr to 0
+    if code equals 0:
+        set win_path_type to saved_type
+        set ptr to editor_utf8 with wide
+    set ignored to gui_free_wide with wide
+    set ignored to host_free with box, 32
+    if code equals 2:
+        set win_path_type to 1
+        give back vm_str with host_lit with ""
+    if ptr equals 0:
+        give back vm_null with
+    give back vm_str with ptr
+
+define win_user_path_write with data:
+    set count to MultiByteToWideChar with 65001, 0, data, -1, 0, 0
+    if count less_than 1:
+        give back 87
+    if count greater_than 32767:
+        give back 87
+    set wide to gui_widen with data
+    set subkey to gui_widen with host_lit with "Environment"
+    set name to gui_widen with host_lit with "Path"
+    set box to host_new with 16
+    set ignored to host_poke with box, 0
+    set code to RegOpenKeyExW with -2147483647, subkey, 0, 2, box
+    if code equals 0:
+        set handle to host_peek with box
+        set code to RegSetValueExW with handle, name, 0, win_path_type, wide, count * 2
+        set ignored to RegCloseKey with handle
+    set ignored to host_free with box, 16
+    set ignored to gui_free_wide with name
+    set ignored to gui_free_wide with subkey
+    set ignored to gui_free_wide with wide
+    give back code
+
+define vm_path_call with n:
+    set op to editor_arg with 0
+    if op equals 1:
+        give back win_module_path with
+    if op equals 2:
+        give back win_user_path_read with
+    if op equals 3:
+        set data to editor_arg with 1
+        set result to win_user_path_write with data
+        give back vm_num with result
+    give back vm_null with

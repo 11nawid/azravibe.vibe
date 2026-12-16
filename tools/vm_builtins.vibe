@@ -47,6 +47,7 @@ set h_repl_line to 0
 set h_repl_prompt to 0
 set h_win_web to 0
 set h_win_editor to 0
+set h_win_path to 0
 set h_win_gui to 0
 set h_error to 0
 set h_exit to 0
@@ -99,6 +100,7 @@ define vm_init_names:
     set h_repl_prompt to host_lit with "repl_prompt"
     set h_win_web to host_lit with "__azra_win_web"
     set h_win_editor to host_lit with "__azra_win_editor"
+    set h_win_path to host_lit with "__azra_win_path"
     set h_win_gui to host_lit with "__azra_win_gui"
     set h_error to host_lit with "error"
     set h_exit to host_lit with "host_exit"

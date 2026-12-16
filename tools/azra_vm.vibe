@@ -61,6 +61,8 @@ define vm_print with v:
     set ignored_result to host_say with h
 
 define vm_call_builtin with h, n:
+    if h equals h_win_path:
+        give back vm_path_call with n
     if h equals h_win_editor:
         give back vm_editor_call with n
     if h equals h_win_web:

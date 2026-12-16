@@ -14,6 +14,12 @@ This installs into your local Azravibe preview folder. The switch makes
 the preview available in this terminal, without changing permanent PATH
 or replacing the public release you already have installed.
 
+Newer builds also offer an opt-in persistent setting: run
+`azra setup-path --dry-run` to see the folder it would append, or
+`azra setup-path` to add it to your Windows user PATH. The regular preview
+installer does not run this command, and adding the folder does not replace
+an earlier Azravibe entry.
+
 ### Try it without running an installer script
 
 If your computer blocks PowerShell scripts or does not have PowerShell 7,
