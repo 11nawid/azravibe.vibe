@@ -35,6 +35,9 @@ jobs:
         run: |
           .\tools\verify_windows_native_preview.ps1 -Compiler target/azra_preview_verified.exe -Reference target/release/azra.exe
           .\install\package-native-preview.ps1 -Compiler target/azra_preview_verified.exe -OutputZip target/azravibe-windows-x64-native-preview.zip
+      - name: Test upgrade from the Rust-backed compiler and rollback
+        run: |
+          .\tools\test_windows_preview_migration.ps1 -Package target/azravibe-windows-x64-native-preview.zip -FallbackCompiler target/release/azra.exe
       - uses: actions/upload-artifact@v4
         with:
           name: azravibe-windows-x64-native-candidate
