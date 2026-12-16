@@ -24,7 +24,7 @@ define event_line with words:
     set key "indent" of result to 0
     give back result
 
-define event_emit_calls with lines, handlers, phrase, required:
+define event_emit_calls with lines, handlers, phrase, required, first_argument:
     set normalized to event_normalize with phrase
     set matched to false
     for each handler in handlers:
@@ -33,8 +33,11 @@ define event_emit_calls with lines, handlers, phrase, required:
             set words to empty list
             add key "name" of handler to words
             add "with" to words
-            repeat key "arity" of handler times:
-                add "null" to words
+            set arity to key "arity" of handler
+            if arity greater_than 0:
+                add first_argument to words
+                repeat arity - 1 times:
+                    add "null" to words
             add event_line with words to lines
     if required equals true and matched equals false:
         set reason to "no event handler matches " + phrase
@@ -88,11 +91,7 @@ define event_timer_units with raw:
 
 define event_append_tick_loop with lines, handlers, ticks, temp_name, has_timers:
     set updates to empty list
-    for each handler in handlers:
-        if key "phrase" of handler equals "game updates":
-            if key "arity" of handler greater_than 0:
-                error "native frame ticks do not yet support a delta-time parameter"
-    event_emit_calls with updates, handlers, "game updates", false
+    event_emit_calls with updates, handlers, "game updates", false, "0.016666666666666666"
     if length of updates equals 0 and has_timers equals false:
         give back nothing
     add tokenize_line with "repeat " + ticks + " times:" to lines
@@ -206,9 +205,9 @@ define event_compile_run with source, path, triggers, run_start, ticks:
         set key "arity" of handler to length of params
         add handler to handlers
     if run_start equals true:
-        event_emit_calls with result, handlers, "game starts", false
+        event_emit_calls with result, handlers, "game starts", false, "null"
         for each phrase in triggers:
-            event_emit_calls with result, handlers, phrase, true
+            event_emit_calls with result, handlers, phrase, true, "null"
         if ticks greater_than 0:
             set temp_name to "__azra_timer_due"
             while used_words has key temp_name:

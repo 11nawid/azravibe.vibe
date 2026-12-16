@@ -76,6 +76,17 @@ try {
     if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -ne 'AZRA NATIVE SMOKE') {
         throw "Generated executable produced incorrect output: $result"
     }
+    [IO.File]::WriteAllLines((Join-Path $stage 'target/native_decimal_smoke.vibe'), @(
+        'say 1.25 + 2',
+        'say 1 / 2',
+        'say to json parse json "[1.25,-0.5,2e3]"',
+        'when game updates with delta_time:',
+        '    say delta_time * 60'
+    ))
+    $decimalResult = & .\gen3.exe run target/native_decimal_smoke.vibe --ticks=1
+    if ($LASTEXITCODE -ne 0 -or ($decimalResult -join ';') -cne '3.25;0;[1.25,-0.5,2000];1') {
+        throw "Rust-free gen3 produced incorrect decimal output: $decimalResult"
+    }
     Write-Output 'AZRA_INTEGRATED_VERIFY_CORE_PASS'
     $result = & .\gen3.exe test --bootstrap
     if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'test programs passed:\s*7\b') {

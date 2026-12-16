@@ -26,6 +26,8 @@ define vm_to_string with v:
         give back host_lit with "false"
     if t equals 5:
         give back host_lit with "null"
+    if t equals 6:
+        give back vm_float_string with p
     give back vm_to_json with v
 
 define vm_truth with v:
@@ -37,6 +39,13 @@ define vm_truth with v:
     if t equals 0:
         set p to vm_payload with v
         if p equals 0:
+            give back 0
+        give back 1
+    if t equals 6:
+        set bits to vm_payload with v
+        if bits equals 0:
+            give back 0
+        if bits equals -9223372036854775808:
             give back 0
         give back 1
     if t equals 1:
@@ -270,6 +279,12 @@ define vm_call_builtin with h, n:
     give back vm_null with
 
 define vm_bnum with a, b, op:
+    set ta to vm_tag with a
+    set tb to vm_tag with b
+    if ta equals 6:
+        give back vm_float_binary with a, b, ta, tb, op
+    if tb equals 6:
+        give back vm_float_binary with a, b, ta, tb, op
     set x to vm_payload with a
     set y to vm_payload with b
     if op equals 4:
@@ -291,6 +306,22 @@ define vm_bcmp with a, b, op:
     set y to vm_payload with b
     set t to vm_tag with a
     set right_tag to vm_tag with b
+    set float_case to 0
+    if t equals 6:
+        if right_tag equals 0:
+            set float_case to 1
+        if right_tag equals 6:
+            set float_case to 1
+    if t equals 0:
+        if right_tag equals 6:
+            set float_case to 1
+    if float_case equals 1:
+        set x to vm_float_bits with a, t
+        set y to vm_float_bits with b, right_tag
+        set x to host_float_cmp with x, y
+        set y to 0
+        set t to 6
+        set right_tag to 6
     if t not_equals right_tag:
         if op equals 10:
             give back vm_bool with 1
@@ -611,6 +642,14 @@ define vm_execute:
             if t equals 0:
                 set p to 0 - vm_payload with v
                 set ignored_result to vm_push_num with p
+            otherwise if t equals 6:
+                set bits to vm_payload with v
+                set sign to -9223372036854775807 - 1
+                if bits less_than 0:
+                    set bits to bits - sign
+                otherwise:
+                    set bits to bits + sign
+                set ignored_result to vm_push with vm_new with 6, bits
             otherwise:
                 set ignored_result to vm_push with v
         if op equals 17:
@@ -631,6 +670,21 @@ define vm_execute:
             set sym to STR_POOL_VA + arg
             set name to vm_env_get with sym
             set target_tag to vm_tag with name
+            set value_tag to vm_tag with v
+            set float_add to 0
+            if target_tag equals 6:
+                if value_tag equals 6:
+                    set float_add to 1
+                if value_tag equals 0:
+                    set float_add to 1
+            if target_tag equals 0:
+                if value_tag equals 6:
+                    set float_add to 1
+            if float_add equals 1:
+                set decimal_result to vm_bnum with name, v, 4
+                set ignored_result to vm_env_set with sym, decimal_result
+                add 1 to vm_pc
+                skip next
             if target_tag equals 3:
                 set lp to vm_payload with name
                 set cnt to vm_list_count with lp

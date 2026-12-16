@@ -293,8 +293,13 @@ neither Rust nor a separate Azravibe installation.
 The preview's `azra run program.vibe` also runs top-level `when game starts:`
 handlers. Pass `--trigger "event phrase"` multiple times to run named handlers
 in order. Pass `--ticks N` to advance a virtual 60 Hz clock without waiting
-in real time. The runner fires parameterless `when game updates:` handlers
+in real time. The runner fires `when game updates:` handlers
 before the timers due on each frame. Top-level `after N seconds:` and
 `every N seconds:` accept literal durations with up to three decimal places.
-This preview caps frame counts at 1,000,000 and does not yet provide a
-frame-delta argument or timers in standalone apps.
+This preview caps frame counts at 1,000,000 and does not yet provide
+timers in standalone apps. Frame update handlers may receive the numeric delta.
+
+The native runner supports finite decimal literals, mixed integer and
+decimal arithmetic and comparisons, and JSON fractional/exponent values.
+Integer division stays unchanged. Decimal remainder and decimal sorting
+are not yet supported by the Windows preview.

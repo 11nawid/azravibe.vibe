@@ -332,7 +332,7 @@ define native_rebuild_driver:
     add sp to specs
     set sp to empty map
     set key "name" of sp to "msvcrt.dll"
-    set mf to "memcpy", "memset", "strlen", "strcmp", "strstr", "atoi", "sprintf"
+    set mf to "memcpy", "memset", "strlen", "strcmp", "strstr", "atoi", "sprintf", "sscanf"
     set key "funcs" of sp to mf
     add sp to specs
     set sp to empty map
@@ -353,6 +353,10 @@ define native_rebuild_driver:
     set key "host_byte" of iat to stub_base + 16
     set key "host_poke_byte" of iat to stub_base + 24
     set key "host_base" of iat to stub_base + 32
+    set float_names to "host_float_i64", "host_float_to_i64", "host_float_add", "host_float_sub", "host_float_mul", "host_float_div", "host_float_cmp", "host_float_print"
+    repeat with fi from 1 to length of float_names:
+        set float_name to item fi of float_names
+        set key float_name of iat to stub_base + 32 + 8 * fi
 
     set jump_map to empty map
     set var_map to collect_vars with vm_code, data_rva + 4096
@@ -383,9 +387,13 @@ define native_rebuild_driver:
     set key "host_byte" of iat to stub_base + 16
     set key "host_poke_byte" of iat to stub_base + 24
     set key "host_base" of iat to stub_base + 32
+    set float_names to "host_float_i64", "host_float_to_i64", "host_float_add", "host_float_sub", "host_float_mul", "host_float_div", "host_float_cmp", "host_float_print"
+    repeat with fi from 1 to length of float_names:
+        set float_name to item fi of float_names
+        set key float_name of iat to stub_base + 32 + 8 * fi
 
     note: the code array lives just after the five host stubs in .idata
-    set code_rva to stub_base + 40
+    set code_rva to stub_base + 40 + 8 * length of float_names
     set str_pool_rva to code_rva + length of encoded
     set param_pool_rva to str_pool_rva + length of str_pool
     note: Keep writable VM arenas past the complete bytecode and both symbol pools.
@@ -441,12 +449,58 @@ define native_rebuild_driver:
     emit_dword with helpers, base_disp
     emit_byte with helpers, 195
 
+    note: SSE2 helpers take integer-carried bits; sprintf also gets its double in XMM3.
+    set float_rvas to empty list
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 242, 72, 15, 42, 193, 102, 72, 15, 126, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 242, 72, 15, 44, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 102, 72, 15, 110, 202, 242, 15, 88, 193, 102, 72, 15, 126, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 102, 72, 15, 110, 202, 242, 15, 92, 193, 102, 72, 15, 126, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 102, 72, 15, 110, 202, 242, 15, 89, 193, 102, 72, 15, 126, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 102, 72, 15, 110, 202, 242, 15, 94, 193, 102, 72, 15, 126, 192, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 72, 15, 110, 193, 102, 72, 15, 110, 202, 49, 192, 102, 15, 46, 193, 15, 151, 192, 15, 146, 194, 15, 182, 210, 72, 41, 208, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    add helper_base + length of helpers to float_rvas
+    set float_bytes to 102, 73, 15, 110, 217, 72, 131, 236, 40
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+    set near_end to helper_base + length of helpers + 6
+    emit_byte with helpers, 255
+    emit_byte with helpers, 21
+    emit_dword with helpers, key "sprintf" of iat - near_end
+    set float_bytes to 72, 131, 196, 40, 195
+    for each byte_value in float_bytes:
+        emit_byte with helpers, byte_value
+
     set reloc_rva to helper_base + length of helpers
     emit_patch_stub with helpers, helper_base, peek_rva, stub_base
     emit_patch_stub with helpers, helper_base, poke_rva, stub_base + 8
     emit_patch_stub with helpers, helper_base, byte_rva, stub_base + 16
     emit_patch_stub with helpers, helper_base, pokeb_rva, stub_base + 24
     emit_patch_stub with helpers, helper_base, base_rva, stub_base + 32
+    repeat with fi from 1 to length of float_rvas:
+        set float_rva to item fi of float_rvas
+        set float_slot to stub_base + 32 + 8 * fi
+        emit_patch_stub with helpers, helper_base, float_rva, float_slot
     set jmp_here to helper_base + length of helpers + 5
     set jmp_disp to 4096 - jmp_here
     emit_byte with helpers, 233
@@ -479,6 +533,8 @@ define native_rebuild_driver:
     emit_qword with idata, byte_va
     emit_qword with idata, pokeb_va
     emit_qword with idata, base_va
+    for each float_rva in float_rvas:
+        emit_qword with idata, 5368709120 + float_rva
     set heap_base_offset to length of idata
     for each b in encoded:
         add b to idata

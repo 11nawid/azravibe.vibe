@@ -613,3 +613,78 @@ define host_app_pack with dest, source_ptr:
             give back 1
     set ignored_result to DeleteFileA with stage
     give back 0
+
+note: VM tag 6 holds finite binary64 bits.
+define host_float_finite with bits:
+    if bits greater_than= 9218868437227405312:
+        give back 0
+    if bits less_than 0:
+        if bits greater_than= -4503599627370496:
+            give back 0
+    give back 1
+
+define host_float_read with text_ptr, result_ptr:
+    set converted to sscanf with text_ptr, "%lf", result_ptr
+    if converted not_equals 1:
+        give back 0
+    set bits to host_peek with result_ptr
+    give back host_float_finite with bits
+
+define vm_float_string with bits:
+    set buf to host_new with 64
+    set whole to host_float_to_i64 with bits
+    if whole not_equals -9223372036854775808:
+        set whole_bits to host_float_i64 with whole
+        if whole_bits equals bits:
+            set int_text to host_num_to_str with whole
+            set int_size to host_strlen2 with int_text
+            set ignored_result to host_copy with buf, int_text, int_size + 1
+            set ignored_result to host_free with int_text, 32
+            give back buf
+    set test_bits to host_new with 16
+    set precision to 1
+    while precision less_than= 17:
+        set ignored_result to host_float_print with buf, "%.*g", precision, bits
+        set ok to host_float_read with buf, test_bits
+        if ok equals 1:
+            set roundtrip to host_peek with test_bits
+            if roundtrip equals bits:
+                stop loop
+        add 1 to precision
+    set ignored_result to host_free with test_bits, 16
+    give back buf
+
+define vm_float_bits with value, tag:
+    set bits to vm_payload with value
+    if tag equals 0:
+        give back host_float_i64 with bits
+    give back bits
+
+define vm_float_binary with a, b, ta, tb, op:
+    if ta not_equals 0:
+        if ta not_equals 6:
+            set ignored_result to host_say with "decimal arithmetic requires numbers"
+            give back host_exit with 1
+    if tb not_equals 0:
+        if tb not_equals 6:
+            set ignored_result to host_say with "decimal arithmetic requires numbers"
+            give back host_exit with 1
+    set x to vm_float_bits with a, ta
+    set y to vm_float_bits with b, tb
+    set r to 0
+    if op equals 4:
+        set r to host_float_add with x, y
+    if op equals 5:
+        set r to host_float_sub with x, y
+    if op equals 6:
+        set r to host_float_mul with x, y
+    if op equals 7:
+        set r to host_float_div with x, y
+    if op equals 8:
+        set ignored_result to host_say with "decimal remainder is not supported yet"
+        give back host_exit with 1
+    set finite to host_float_finite with r
+    if finite equals 0:
+        set ignored_result to host_say with "decimal result is not finite"
+        give back host_exit with 1
+    give back vm_new with 6, r

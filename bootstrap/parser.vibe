@@ -109,6 +109,11 @@ define parse_primary with words, pos:
     set numeric to is_digit_start with t
     if numeric equals true:
         set nt to strip_colon with t
+        if nt contains "." or nt contains "e" or nt contains "E":
+            set args to empty list
+            add leaf with "lit", nt to args
+            set n to make_call with "parse json", args
+            give back pack with n, next
         set v to parse json nt
         set n to leaf with "lit", v
         give back pack with n, next

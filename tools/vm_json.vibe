@@ -78,6 +78,10 @@ define vm_to_json with v:
                     set s to host_num_to_str with p
                     set ignored_result to vm_json_append with buf, s
                     set ignored_result to host_free with s, 32
+            if t equals 6:
+                set decimal_text to vm_float_string with p
+                set ignored_result to vm_json_append with buf, decimal_text
+                set ignored_result to host_free with decimal_text, 64
             if t equals 2:
                 if p equals 1:
                     set ignored_result to vm_json_append with buf, "true"
@@ -111,7 +115,9 @@ define vm_to_json with v:
                     set frame to node
                 otherwise:
                     set ignored_result to vm_json_append with buf, "null"
-            if t greater_than= 5:
+            if t equals 5:
+                set ignored_result to vm_json_append with buf, "null"
+            if t greater_than 6:
                 set ignored_result to vm_json_append with buf, "null"
             set v to 0
         if frame equals 0:
@@ -286,8 +292,50 @@ define vm_json_literal with h, i, lit:
         add 1 to j
     give back i + n
 
+define vm_json_decimal_end with h, i:
+    set c to host_byte with h + i
+    if c equals 46:
+        add 1 to i
+        set c to host_byte with h + i
+        if c less_than 48:
+            give back 0
+        if c greater_than 57:
+            give back 0
+        while c greater_than= 48:
+            if c greater_than 57:
+                stop loop
+            add 1 to i
+            set c to host_byte with h + i
+    set exponent to 0
+    if c equals 69:
+        set exponent to 1
+    if c equals 101:
+        set exponent to 1
+    if exponent equals 1:
+        add 1 to i
+        set c to host_byte with h + i
+        set sign to 0
+        if c equals 43:
+            set sign to 1
+        if c equals 45:
+            set sign to 1
+        if sign equals 1:
+            add 1 to i
+            set c to host_byte with h + i
+        if c less_than 48:
+            give back 0
+        if c greater_than 57:
+            give back 0
+        while c greater_than= 48:
+            if c greater_than 57:
+                stop loop
+            add 1 to i
+            set c to host_byte with h + i
+    give back i
+
 define vm_json_number with h, cur:
-    set i to host_peek with cur
+    set start to host_peek with cur
+    set i to start
     set c to host_byte with h + i
     set neg to 0
     if c equals 45:
@@ -298,14 +346,38 @@ define vm_json_number with h, cur:
         give back 0
     if c greater_than 57:
         give back 0
+    set first_digit to i
     if c equals 48:
-        set ignored_result to host_poke with cur, i + 1
-        give back vm_num with 0
+        add 1 to i
+    otherwise:
+        while c greater_than= 48:
+            if c greater_than 57:
+                stop loop
+            add 1 to i
+            set c to host_byte with h + i
+    set digit_end to i
+    set end_pos to vm_json_decimal_end with h, i
+    if end_pos equals 0:
+        give back 0
+    if end_pos greater_than digit_end:
+        set count to end_pos - start
+        if count greater_than 768:
+            give back 0
+        set raw_ptr to host_str_slice with h, start + 1, count
+        set result_ptr to host_new with 16
+        set ok to host_float_read with raw_ptr, result_ptr
+        set bits to host_peek with result_ptr
+        set ignored_result to host_free with result_ptr, 16
+        set ignored_result to host_free with raw_ptr, count + 1
+        if ok equals 0:
+            give back 0
+        set ignored_result to host_poke with cur, end_pos
+        give back vm_new with 6, bits
     note: accumulate negative to allow the full signed 64-bit range
+    set i to first_digit
     set n to 0
-    while c greater_than= 48:
-        if c greater_than 57:
-            stop loop
+    while i less_than digit_end:
+        set c to host_byte with h + i
         if n less_than -922337203685477580:
             give back 0
         set digit to c - 48
@@ -314,10 +386,9 @@ define vm_json_number with h, cur:
                 give back 0
         set n to n * 10 - digit
         add 1 to i
-        set c to host_byte with h + i
     if neg equals 0:
         set n to 0 - n
-    set ignored_result to host_poke with cur, i
+    set ignored_result to host_poke with cur, digit_end
     give back vm_num with n
 
 define vm_json_accept with frame, v:

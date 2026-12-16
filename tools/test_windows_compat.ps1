@@ -20,6 +20,8 @@ Fixture 'events.vibe' @('set count to 1','say "loaded"','when game starts:','   
 Fixture 'timers.vibe' @('set total to 0','when game starts:','    say "start"','after 1 seconds:','    add 1 to total','    say "once", total','every 1 seconds:','    add 10 to total','    say "repeat", total')
 Fixture 'frame_order.vibe' @('when game updates:','    say "frame"','after 0.025 seconds:','    say "once"','every 0.025 seconds:','    say "repeat"')
 Fixture 'bad_timer.vibe' @('every 0 seconds:','    say "unexpected"')
+Fixture 'decimal_delta.vibe' @('when game updates with delta_time:','    say delta_time','    say delta_time * 60')
+Fixture 'decimal_math.vibe' @('say 0.5','say -1.25','say 1.25 + 2','say 3.5 - 1.25','say 2.5 * 2','say 1 / 2','say 1.0 / 2','say 1.25 less_than 1.5','say 1.0 equals 1','set total to 1','add 0.25 to total','say total')
 Fixture 'hello.vibe' 'say "hello"'
 Fixture 'control.vibe' @('set total to 0','repeat 4 times:', '    add 3 to total','say total')
 Fixture 'hash_comments.vibe' @('say 42 # 999','say "literal # sign" # "ignored','say 17# 999','if true: # "not a string','    say 2')
@@ -156,6 +158,23 @@ try {
     Result 'negative frame count is rejected' ($badTick.Exit -gt 0 -and $badTick.Text -like '*whole number*') "$($badTick.Exit) ($($badTick.Text))"
     $badTimer = Run-Case $Native @('run','bad_timer.vibe','--ticks=2')
     Result 'zero repeating interval is rejected' ($badTimer.Exit -gt 0 -and $badTimer.Text -like '*greater than 0*') "$($badTimer.Exit) ($($badTimer.Text))"
+    $decimalRef = Run-Case $Reference @('run','decimal_math.vibe')
+    $decimalNative = Run-Case $Native @('run','decimal_math.vibe')
+    $decimalExpected = @('0.5','-1.25','3.25','2.25','5','0','0.5','true','true','1.25') -join "`n"
+    Result 'decimal math matches Rust and preserves integer division' ($decimalRef.Exit -eq 0 -and $decimalNative.Exit -eq 0 -and ($decimalRef.Text -replace '
+',"`n") -ceq $decimalExpected -and ($decimalNative.Text -replace '
+',"`n") -ceq $decimalExpected) "Rust=$($decimalRef.Exit) ($($decimalRef.Text)); native=$($decimalNative.Exit) ($($decimalNative.Text))"
+    $decimalApp = Join-Path $stage 'decimal-app.exe'
+    $decimalBuild = Run-Case $Native @('build','decimal_math.vibe','--out',$decimalApp)
+    $decimalLaunch = $null
+    if ($decimalBuild.Exit -eq 0 -and (Test-Path -LiteralPath $decimalApp -PathType Leaf)) {
+        $decimalLaunch = Run-Case $decimalApp @()
+    }
+    Result 'standalone decimal math includes the correct runtime' ($null -ne $decimalLaunch -and $decimalLaunch.Exit -eq 0 -and ($decimalLaunch.Text -replace '
+',"`n") -ceq $decimalExpected) "build=$($decimalBuild.Exit) ($($decimalBuild.Text)); app=$($decimalLaunch.Text)"
+    $deltaRef = Run-Case $Reference @('run','decimal_delta.vibe','--ticks=1')
+    $deltaNative = Run-Case $Native @('run','decimal_delta.vibe','--ticks=1')
+    Result 'a tick passes a usable fractional frame delta' ($deltaRef.Exit -eq 0 -and $deltaNative.Exit -eq 0 -and $deltaRef.Text -ceq $deltaNative.Text -and $deltaNative.Text -like '0.016666666666666666*1') "Rust=$($deltaRef.Exit) ($($deltaRef.Text)); native=$($deltaNative.Exit) ($($deltaNative.Text))"
     $badContainsRef = Run-Case $Reference @('run','invalid_contains.vibe')
     $badContainsNative = Run-Case $Native @('run','invalid_contains.vibe')
     Result 'invalid contains exits normally with an error' ($badContainsRef.Exit -gt 0 -and $badContainsNative.Exit -gt 0 -and $badContainsNative.Text -like '*contains requires*') "Rust=$($badContainsRef.Exit); native=$($badContainsNative.Exit) ($($badContainsNative.Text))"

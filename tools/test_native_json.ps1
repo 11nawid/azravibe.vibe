@@ -58,7 +58,9 @@ try {
     $deep = ('[' * 70) + '{"x":1}' + (']' * 70)
     Assert-JsonRoundTrip 'deep nesting' $deep $deep
     Assert-JsonRoundTrip 'literal null' 'null' 'null'
-    foreach ($bad in '01', '1.5', '2e4', '-9223372036854775809', '9223372036854775808', 'nullx', '"open', '"\q"', '"\u0000"', '"\uD83D"', '[1,]', '{"x":}', '{"x":1,}', '{"x" 1}', '{"x":[]') {
+    Assert-JsonRoundTrip 'fractional and exponent numbers' '[1.25,-0.5,2e3,1e-3]' '[1.25,-0.5,2000,0.001]'
+    Assert-JsonRoundTrip 'mixed numeric object' '{"rate":0.125,"large":9223372036854775807}' '{"rate":0.125,"large":9223372036854775807}'
+    foreach ($bad in '01', '1.', '2e', '3e+', '00.5', '1e309', '-9223372036854775809', '9223372036854775808', 'nullx', '"open', '"\q"', '"\u0000"', '"\uD83D"', '[1,]', '{"x":}', '{"x":1,}', '{"x" 1}', '{"x":[]') {
         Assert-JsonRoundTrip "reject $bad" $bad '' -ExpectError
     }
 }

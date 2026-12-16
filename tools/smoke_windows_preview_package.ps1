@@ -137,6 +137,15 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($timerResult -join ',') -cne 'frame,frame,once,repeat,frame,repeat') {
             throw "The installed compiler could not run virtual frame timers: $timerResult"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'decimals.vibe'), @(
+            'say 1.25 + 2','say 1 / 2','say 1.0 / 2',
+            'say to json parse json "[1.25,-0.5,2e3]"',
+            'when game updates with delta_time:', '    say delta_time * 60'
+        ))
+        $decimalResult = & $azra run 'decimals.vibe' --ticks=1
+        if ($LASTEXITCODE -ne 0 -or ($decimalResult -join ';') -cne '3.25;0;0.5;[1.25,-0.5,2000];1') {
+            throw "The installed compiler could not run decimal math, JSON, and frame timing: $decimalResult"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
