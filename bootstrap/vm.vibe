@@ -263,6 +263,12 @@ define builtin_call with st, name, args:
     if name equals "item":
         push_to with st, item first of second
         give back nothing
+    if name equals "__azra_member":
+        if second has key first:
+            push_to with st, key first of second
+        otherwise:
+            vm_fail with st, "map has no key " + first
+        give back nothing
     if name equals "key":
         push_to with st, key first of second
         give back nothing

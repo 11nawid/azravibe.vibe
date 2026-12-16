@@ -2,31 +2,37 @@ use "core.vibe"
 note: parser.vibe — expression parser and AST builders, written in Azra.
 
 define interpolation_path with raw:
+    give back parse_dotted_path with raw, false
+
+define parse_dotted_path with raw, strict:
+    set context to "string interpolation"
+    if strict equals true:
+        set context to "member access"
     set requested to trim of raw
     if requested equals "":
-        error "empty string interpolation"
+        error "empty " + context
     if requested starts with "." or requested contains "..":
-        error "invalid string interpolation path"
+        error "invalid " + context + " path"
     set dot_end to last item of split requested by ""
     if dot_end equals ".":
-        error "invalid string interpolation path"
+        error "invalid " + context + " path"
     set parts to split requested by "."
     if length of parts greater_than 256:
-        error "string interpolation path is too long"
+        error context + " path is too long"
     set letters to "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     set allowed to letters + "0123456789"
     set expression to nothing
     for each segment in parts:
         set chars to split segment by ""
         if length of chars equals 0:
-            error "invalid string interpolation path"
+            error "invalid " + context + " path"
         set first_char to item 1 of chars
         if letters contains first_char equals false:
-            error "invalid string interpolation path"
+            error "invalid " + context + " path"
         for each c in chars:
             set allowed_char to allowed contains c
             if allowed_char equals false:
-                error "invalid string interpolation path"
+                error "invalid " + context + " path"
         if expression equals nothing:
             set expression to leaf with "var", segment
         otherwise:
@@ -34,7 +40,10 @@ define interpolation_path with raw:
             set lookup_key to leaf with "lit", segment
             add lookup_key to operands
             add expression to operands
-            set expression to make_call with "key", operands
+            set operation to "key"
+            if strict equals true:
+                set operation to "__azra_member"
+            set expression to make_call with operation, operands
     give back expression
 
 define interpolation_append_text with expression, raw:
@@ -92,6 +101,18 @@ define parse_string_expression with token:
         set text_value to unquote with token
         give back leaf with "lit", text_value
     give back interpolation_append_text with expression, literal_piece
+
+define parse_variable with token:
+    if token contains ".":
+        set path to token
+        set parts to split path by "."
+        if last item of parts equals "":
+            remove item length of parts from parts
+            set path to join parts with "."
+        if path contains ".":
+            give back parse_dotted_path with path, true
+        give back leaf with "var", path
+    give back leaf with "var", token
 
 define parse_primary with words, pos:
     set t to peek with words, pos
@@ -192,7 +213,7 @@ define parse_primary with words, pos:
         set fq to is_quoted with ft
         set fd to is_digit_start with ft
         if after_ft equals "with" and fq equals false and fd equals false:
-            set vn to leaf with "var", ft
+            set vn to parse_variable with ft
             set r1 to pack with vn, next + 1
         otherwise:
             set r1 to parse_expr with words, next
@@ -213,7 +234,7 @@ define parse_primary with words, pos:
         set fq to is_quoted with ft
         set fd to is_digit_start with ft
         if after_ft equals "with" and fq equals false and fd equals false:
-            set vn to leaf with "var", ft
+            set vn to parse_variable with ft
             set r1 to pack with vn, next + 1
         otherwise:
             set r1 to parse_expr with words, next
@@ -238,7 +259,7 @@ define parse_primary with words, pos:
         set n to make_call with t, key "args" of r
         give back pack with n, key "pos" of r
 
-    set n to leaf with "var", t
+    set n to parse_variable with t
     give back pack with n, next
 
 define parse_mul with words, pos:

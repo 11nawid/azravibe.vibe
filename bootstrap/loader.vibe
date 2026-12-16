@@ -5,6 +5,10 @@ use "registry_packages.vibe"
 use "source_diagnostics.vibe"
 
 define native_std_source with path:
+    if path equals "std/http.vibe":
+        set bundled_http to "__AZRA_EMBED_HTTP__"
+        if bundled_http not_equals "__AZRA_EMBED_HTTP__":
+            give back bundled_http
     if path equals "std/nativegui.vibe":
         set bundled_nativegui to "__AZRA_EMBED_NATIVEGUI__"
         if bundled_nativegui not_equals "__AZRA_EMBED_NATIVEGUI__":

@@ -209,6 +209,7 @@ define native_rebuild_driver:
     note: Embed only audited modules. These modules have no imports and their executable source is ASCII.
     set cli_source to cli_source + source_without_uses with "tools/gui_launch.vibe"
     set cli_source to embed_native_std with cli_source, "nativegui", "__AZRA_EMBED_NATIVEGUI__"
+    set cli_source to embed_native_std with cli_source, "http", "__AZRA_EMBED_HTTP__"
     set cli_source to embed_native_std with cli_source, "pagination", "__AZRA_EMBED_PAGINATION__"
     set cli_source to embed_native_std with cli_source, "set", "__AZRA_EMBED_SET__"
     set cli_source to embed_native_std with cli_source, "stack", "__AZRA_EMBED_STACK__"

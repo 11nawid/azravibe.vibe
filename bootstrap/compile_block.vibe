@@ -1,6 +1,23 @@
 use "core.vibe"
 use "parser.vibe"
 use "emit.vibe"
+
+define emit_variable_store with code, name:
+    if name contains ".":
+        set parts to split name by "."
+        if last item of parts equals "":
+            remove item length of parts from parts
+        if length of parts greater_than 1:
+            set field to last item of parts
+            remove item length of parts from parts
+            set parent_name to join parts with "."
+            set checked to parse_dotted_path with parent_name + "." + field, true
+            emit_node with code, parse_variable with parent_name
+            emit_arg with code, "push", field
+            emit_op with code, "setkey"
+            give back nothing
+        set name to item 1 of parts
+    emit_arg with code, "store", name
 note: compile_block.vibe — statement compiler, written in Azra.
 
 define compile_block with lines, start, base_indent, offset:
@@ -198,6 +215,14 @@ define compile_block with lines, start, base_indent, offset:
                     add 1 to i
                     skip next
 
+        if head equals "make" and length of words equals 4:
+            if item 3 of words equals "as":
+                set object_name to item 4 of words
+                emit_call with code, "empty map", 0
+                emit_arg with code, "store", object_name
+                add 1 to i
+                skip next
+
         if head equals "set" and second_word not_equals "key":
             set to_at to find_to with words
             set name to second_word
@@ -210,7 +235,7 @@ define compile_block with lines, start, base_indent, offset:
                 set p to key "pos" of r
             if value_count greater_than 1:
                 emit_arg with code, "listn", value_count
-            emit_arg with code, "store", name
+            emit_variable_store with code, name
             add 1 to i
             skip next
 
@@ -243,6 +268,14 @@ define compile_block with lines, start, base_indent, offset:
                 set opcode to "mul"
             if head equals "divide":
                 set opcode to "div"
+            if name contains ".":
+                emit_node with code, parse_variable with name
+                set r to parse_expr with words, expr_at
+                emit_node with code, key "node" of r
+                emit_op with code, opcode
+                emit_variable_store with code, name
+                add 1 to i
+                skip next
             set reverse_operands to false
             if opcode equals "sub":
                 set reverse_operands to true

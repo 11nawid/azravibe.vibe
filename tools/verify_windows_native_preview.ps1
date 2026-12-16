@@ -23,6 +23,7 @@ function Invoke-Gate([string]$Script, [string[]]$Arguments) {
 }
 
 Invoke-Gate 'test_windows_compat.ps1' @('-Reference',$Reference,'-Native',$Compiler)
+Invoke-Gate 'test_windows_map_members.ps1' @('-Reference',$Reference,'-Compiler',$Compiler)
 Invoke-Gate 'test_windows_native_cli.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_source_diagnostics.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_runtime_locations.ps1' @('-Compiler',$Compiler)
@@ -41,6 +42,11 @@ try {
         throw "Native GUI dispatch failed: $dispatch"
     }
     $dispatch
+    $httpMapping = & $Compiler run tools/test_http_request.vibe
+    if ($LASTEXITCODE -ne 0 -or ($httpMapping -join '|') -cne 'HTTP request mapping passed') {
+        throw "HTTP request mapping failed: $httpMapping"
+    }
+    $httpMapping
 } finally { Pop-Location }
 $previousPath = $env:PATH
 try {

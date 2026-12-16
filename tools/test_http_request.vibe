@@ -1,0 +1,36 @@
+use "http_request.vibe"
+
+set header to "POST /notes?q=a%20b?c HTTP/1.1\r\nX-Test: first\r\nContent-Type: text/plain"
+set body to "line 1\nline 2"
+set req to http_request_map with 42, header, body
+assert equals req.id, 42
+assert equals req.method, "POST"
+assert equals req.path, "/notes"
+assert equals req.query, "q=a%20b?c"
+assert equals req.headers, "X-Test: first\nContent-Type: text/plain"
+assert equals req.body, body
+set req to http_request_map with 1, "GET / HTTP/1.0", ""
+assert equals req.path, "/"
+assert equals req.query, ""
+assert equals req.headers, ""
+try:
+    set rejected to http_request_map with 1, "GET / HTTP/3", ""
+    error "accepted an unsupported HTTP version"
+if error as reason:
+    assert equals reason, "unsupported HTTP version"
+try:
+    set rejected to http_request_map with 1, "GET / HTTP/1.1\r\n invalid: value", ""
+    error "accepted a folded header"
+if error as reason:
+    assert equals reason, "invalid folded HTTP request header"
+try:
+    set rejected to http_request_map with 1, "GET /bad HTTP/1.1\r\nmissing-delimiter", ""
+    error "accepted a malformed header"
+if error as reason:
+    assert equals reason, "invalid HTTP request header"
+try:
+    set rejected to http_request_map with 1, "GET noslash HTTP/1.1", ""
+    error "accepted a request target without a leading slash"
+if error as reason:
+    assert equals reason, "invalid HTTP method or request target"
+say "HTTP request mapping passed"

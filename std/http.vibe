@@ -7,8 +7,8 @@ define header with request, name:
     for each line in lines:
         set pair to split line by ":"
         if length of pair greater_than 1:
-            set key to trim of item 1 of pair
-            if lowercase of key equals wanted:
+            set header_name to trim of item 1 of pair
+            if lowercase of header_name equals wanted:
                 give back trim of item 2 of pair
     give back ""
 

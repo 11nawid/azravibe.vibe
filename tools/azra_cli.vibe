@@ -129,7 +129,7 @@ define cli_build with path, out, force_runtime:
         if opcode equals "tryon" or opcode equals "raise" or opcode equals "removevalue" or opcode equals "removekey":
             set needs_runtime to true
         if opcode equals "call":
-            if key "arg" of ins equals "parse json" or key "arg" of ins equals "read line":
+            if key "arg" of ins equals "parse json" or key "arg" of ins equals "read line" or key "arg" of ins equals "__azra_member":
                 set needs_runtime to true
         if opcode equals "load":
             set symbol to key "arg" of ins
@@ -166,7 +166,15 @@ define cli_run with path, triggers, use_vm, ticks:
     if use_vm equals false:
         if source contains "when" or source contains "every" or source contains "after" or source contains "use " or length of triggers greater_than 0 or ticks greater_than 0:
             set code to event_compile_run with source, path, triggers, true, ticks
-            execute_with_origins with code
+            set session to vm_session with false
+            set key "trace" of session to true
+            if source contains "when player " or source contains "when game " or source contains "make ":
+                note: The headless Rust runtime supplies a mock player before evaluating game scripts.
+                set player to empty map
+                set key "health" of player to 100
+                set env to key "env" of session
+                set key "player" of env to player
+            execute_at with code, session, 1
             give back 0
     set code to compile_runtime_file with source, path
     execute_with_origins with code
