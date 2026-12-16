@@ -99,7 +99,7 @@ define validate_source_file with source, path:
         if head equals "say":
             if length of words less_than 2:
                 source_fail with path, number, raw, "expected a value after say"
-        if head equals "if" or head equals "otherwise" or head equals "define" or head equals "while" or head equals "repeat" or head equals "for" or head equals "try" or head equals "when":
+        if head equals "if" or head equals "otherwise" or head equals "define" or head equals "while" or head equals "repeat" or head equals "for" or head equals "try" or head equals "when" or head equals "every" or head equals "after":
             set trimmed_body to trim of body
             set chars to split trimmed_body by ""
             set tail to last item of chars

@@ -101,7 +101,65 @@ note: When bootstrapping under Rust, its own parser raises the error.
 define json_parse_ok:
     give back true
 
+define vm_timer_register with st, args:
+    set timers to key "timers" of st
+    if timers equals nothing:
+        set timers to empty list
+        set key "timers" of st to timers
+        set key "timer_now" of st to 0
+    set timer to empty map
+    set interval to item 2 of args
+    set now to key "timer_now" of st
+    set key "due" of timer to now + interval
+    set key "interval" of timer to interval
+    set key "repeating" of timer to item 3 of args
+    set key "callback" of timer to item 1 of args
+    set key "active" of timer to true
+    add timer to timers
+    push_to with st, nothing
+
+define vm_timer_frame with st:
+    set now to key "timer_now" of st
+    set key "timer_now" of st to now + 1000
+    set key "timer_cursor" of st to 1
+    push_to with st, nothing
+
+define vm_timer_next with st:
+    set timers to key "timers" of st
+    set cursor to key "timer_cursor" of st
+    set now to key "timer_now" of st
+    while cursor less_than= length of timers:
+        set timer to item cursor of timers
+        add 1 to cursor
+        if key "active" of timer equals false:
+            skip next
+        set due to key "due" of timer
+        if due greater_than now:
+            skip next
+        if key "repeating" of timer equals true:
+            set interval to key "interval" of timer
+            set next_due to due + interval
+            if next_due less_than= now:
+                set next_due to now + interval
+            set key "due" of timer to next_due
+        otherwise:
+            set key "active" of timer to false
+        set key "timer_cursor" of st to cursor
+        push_to with st, key "callback" of timer
+        give back nothing
+    set key "timer_cursor" of st to cursor
+    push_to with st, nothing
+
 define builtin_call with st, name, args:
+    if name equals "__azra_timer_register":
+        vm_timer_register with st, args
+        give back nothing
+    if name equals "__azra_timer_frame":
+        vm_timer_frame with st
+        give back nothing
+    if name equals "__azra_timer_next":
+        vm_timer_next with st
+        give back nothing
     set first to nothing
     set second to nothing
     if length of args greater_than 0:

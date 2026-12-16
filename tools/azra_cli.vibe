@@ -14,7 +14,7 @@ define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
-    say "  azra run FILE [--vm] [--trigger EVENT]  compile and execute a .vibe program"
+    say "  azra run FILE [--vm] [--trigger EVENT] [--ticks N]  compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
@@ -153,11 +153,11 @@ define cli_start with:
         give back 0
     main with cli_args with
 
-define cli_run with path, triggers, use_vm:
+define cli_run with path, triggers, use_vm, ticks:
     set source to cli_read_source with path
     if use_vm equals false:
-        if source contains "when" or length of triggers greater_than 0:
-            set code to event_compile_run with source, path, triggers, true
+        if source contains "when" or source contains "every" or source contains "after" or source contains "use " or length of triggers greater_than 0 or ticks greater_than 0:
+            set code to event_compile_run with source, path, triggers, true, ticks
             execute_with_origins with code
             give back 0
     set code to compile_runtime_file with source, path
@@ -326,12 +326,27 @@ define main with argv:
         set path to ""
         set triggers to empty list
         set use_vm to false
+        set ticks to 0
         set index to 2
         while index less_than= count:
             set arg to item index of argv
             add 1 to index
             if arg equals "--vm":
                 set use_vm to true
+                skip next
+            if arg equals "--ticks" or arg starts with "--ticks=":
+                if arg equals "--ticks":
+                    if index greater_than count:
+                        error "--ticks requires a whole number"
+                    set raw_ticks to item index of argv
+                    add 1 to index
+                otherwise:
+                    set parts to split arg by "="
+                    remove item 1 from parts
+                    set raw_ticks to join parts with "="
+                set ticks to event_uint with raw_ticks, 1000000
+                if ticks less_than 0:
+                    error "--ticks requires a whole number from 0 to 1000000"
                 skip next
             if arg equals "--trigger":
                 if index greater_than count:
@@ -350,8 +365,8 @@ define main with argv:
                 error "unexpected run argument: " + arg
             set path to arg
         if path equals "":
-            error "usage: azra run FILE [--vm] [--trigger EVENT]"
-        cli_run with path, triggers, use_vm
+            error "usage: azra run FILE [--vm] [--trigger EVENT] [--ticks N]"
+        cli_run with path, triggers, use_vm, ticks
         give back 0
     if command equals "build":
         set ignored_result to cli_build_args with argv

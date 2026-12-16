@@ -17,6 +17,9 @@ function Fixture($name, $lines) {
     [IO.File]::WriteAllText((Join-Path $stage $name), (($lines -join "\n") + "\n").Replace('\n', [string][char]10))
 }
 Fixture 'events.vibe' @('set count to 1','say "loaded"','when game starts:','    add 2 to count','','    say "start", count','when key "space" with payload:','    say "press", count, payload','    add 1 to count','when key space:','    say "after", count')
+Fixture 'timers.vibe' @('set total to 0','when game starts:','    say "start"','after 1 seconds:','    add 1 to total','    say "once", total','every 1 seconds:','    add 10 to total','    say "repeat", total')
+Fixture 'frame_order.vibe' @('when game updates:','    say "frame"','after 0.025 seconds:','    say "once"','every 0.025 seconds:','    say "repeat"')
+Fixture 'bad_timer.vibe' @('every 0 seconds:','    say "unexpected"')
 Fixture 'hello.vibe' 'say "hello"'
 Fixture 'control.vibe' @('set total to 0','repeat 4 times:', '    add 3 to total','say total')
 Fixture 'hash_comments.vibe' @('say 42 # 999','say "literal # sign" # "ignored','say 17# 999','if true: # "not a string','    say 2')
@@ -138,6 +141,21 @@ try {
     Result 'trigger requires a phrase' ($noPhrase.Exit -gt 0 -and $noPhrase.Text -like '*requires an event phrase*') "$($noPhrase.Exit) ($($noPhrase.Text))"
     $vmOnly = Run-Case $Native @('run','events.vibe','--vm','--trigger','missing')
     Result 'explicit VM mode does not dispatch events' ($vmOnly.Exit -eq 0 -and $vmOnly.Text -ceq 'loaded') "$($vmOnly.Exit) ($($vmOnly.Text))"
+    foreach ($ticks in @(0,59,60,120)) {
+        $left = Run-Case $Reference @('run','timers.vibe','--ticks',[string]$ticks)
+        $right = Run-Case $Native @('run','timers.vibe','--ticks',[string]$ticks)
+        Result "virtual timers match Rust at frame $ticks" ($left.Exit -eq 0 -and $right.Exit -eq 0 -and $left.Text -ceq $right.Text) "Rust=$($left.Exit) ($($left.Text)); native=$($right.Exit) ($($right.Text))"
+    }
+    $left = Run-Case $Reference @('run','frame_order.vibe','--ticks=3')
+    $right = Run-Case $Native @('run','frame_order.vibe','--ticks=3')
+    $expectedFrames = @('frame','frame','once','repeat','frame','repeat') -join "`n"
+    Result 'frame updates precede fractional timers' ($left.Exit -eq 0 -and $right.Exit -eq 0 -and ($left.Text -replace '
+',"`n") -ceq $expectedFrames -and ($right.Text -replace '
+',"`n") -ceq $expectedFrames) "Rust=$($left.Exit) ($($left.Text)); native=$($right.Exit) ($($right.Text))"
+    $badTick = Run-Case $Native @('run','timers.vibe','--ticks=-1')
+    Result 'negative frame count is rejected' ($badTick.Exit -gt 0 -and $badTick.Text -like '*whole number*') "$($badTick.Exit) ($($badTick.Text))"
+    $badTimer = Run-Case $Native @('run','bad_timer.vibe','--ticks=2')
+    Result 'zero repeating interval is rejected' ($badTimer.Exit -gt 0 -and $badTimer.Text -like '*greater than 0*') "$($badTimer.Exit) ($($badTimer.Text))"
     $badContainsRef = Run-Case $Reference @('run','invalid_contains.vibe')
     $badContainsNative = Run-Case $Native @('run','invalid_contains.vibe')
     Result 'invalid contains exits normally with an error' ($badContainsRef.Exit -gt 0 -and $badContainsNative.Exit -gt 0 -and $badContainsNative.Text -like '*contains requires*') "Rust=$($badContainsRef.Exit); native=$($badContainsNative.Exit) ($($badContainsNative.Text))"

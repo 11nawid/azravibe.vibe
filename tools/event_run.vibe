@@ -28,7 +28,7 @@ define event_emit_calls with lines, handlers, phrase, required:
     set normalized to event_normalize with phrase
     set matched to false
     for each handler in handlers:
-        if key "phrase" of handler equals normalized:
+        if normalized not_equals "" and key "phrase" of handler equals normalized:
             set matched to true
             set words to empty list
             add key "name" of handler to words
@@ -42,7 +42,73 @@ define event_emit_calls with lines, handlers, phrase, required:
         set words to "error", message
         add event_line with words to lines
 
-define event_compile_run with source, path, triggers, run_start:
+note: One frame is 1000 clock units and one second is 60000 units.
+define event_uint with raw, cap:
+    if raw equals "":
+        give back -1
+    set total to 0
+    set chars to split raw by ""
+    set alphabet to split "0123456789" by ""
+    for each ch in chars:
+        set digit to 0
+        set found to false
+        for each symbol in alphabet:
+            if symbol equals ch:
+                set found to true
+                stop loop
+            add 1 to digit
+        if found equals false:
+            give back -1
+        set total to total * 10 + digit
+        if total greater_than cap:
+            give back -1
+    give back total
+
+define event_timer_units with raw:
+    set parts to split raw by "."
+    if length of parts greater_than 2:
+        give back -1
+    set whole to event_uint with item 1 of parts, 86400000
+    if whole less_than 0:
+        give back -1
+    set units to whole * 60000
+    if length of parts equals 2:
+        set part to item 2 of parts
+        if length of part greater_than 3:
+            give back -1
+        set fraction to event_uint with part, 999
+        if fraction less_than 0:
+            give back -1
+        set digits to length of part
+        while digits less_than 3:
+            set fraction to fraction * 10
+            add 1 to digits
+        set units to units + fraction * 60
+    give back units
+
+define event_append_tick_loop with lines, handlers, ticks, temp_name, has_timers:
+    set updates to empty list
+    for each handler in handlers:
+        if key "phrase" of handler equals "game updates":
+            if key "arity" of handler greater_than 0:
+                error "native frame ticks do not yet support a delta-time parameter"
+    event_emit_calls with updates, handlers, "game updates", false
+    if length of updates equals 0 and has_timers equals false:
+        give back nothing
+    add tokenize_line with "repeat " + ticks + " times:" to lines
+    if has_timers equals true:
+        add tokenize_line with "    __azra_timer_frame with" to lines
+    for each call_line in updates:
+        set key "indent" of call_line to 4
+        add call_line to lines
+    if has_timers equals true:
+        set assign to "set " + temp_name + " to __azra_timer_next with"
+        add tokenize_line with "    " + assign to lines
+        add tokenize_line with "    while " + temp_name + " not_equals null:" to lines
+        add tokenize_line with "        " + temp_name + " with null" to lines
+        add tokenize_line with "        " + assign to lines
+
+define event_compile_run with source, path, triggers, run_start, ticks:
     set loaded to resolve_runtime_file with source, path
     set lines to tokenize_source with key "source" of loaded
     set origins to key "origins" of loaded
@@ -50,8 +116,13 @@ define event_compile_run with source, path, triggers, run_start:
     set handlers to empty list
     set declared to empty map
     set event_names to empty map
+    set used_words to empty map
+    set has_timers to false
     for each ln in lines:
         set ws to key "words" of ln
+        for each token in ws:
+            if token starts with "__azra_timer_":
+                set key token of used_words to true
         if length of ws greater_than 1:
             if item 1 of ws equals "define":
                 set name to item 2 of ws
@@ -72,11 +143,13 @@ define event_compile_run with source, path, triggers, run_start:
             skip next
         if key "indent" of ln equals 0:
             set in_handler to false
-        if item 1 of ws not_equals "when":
+        set head to item 1 of ws
+        set timer_header to head equals "every" or head equals "after"
+        if head not_equals "when" and timer_header equals false:
             add ln to result
             skip next
         if key "indent" of ln not_equals 0:
-            error "the native CLI supports top-level when handlers only"
+            error "the native CLI supports top-level event and timer handlers only"
         set in_handler to true
         set params to empty list
         set phrase_parts to empty list
@@ -90,7 +163,7 @@ define event_compile_run with source, path, triggers, run_start:
                 add part to params
             otherwise:
                 add part to phrase_parts
-        if length of phrase_parts equals 0:
+        if length of phrase_parts equals 0 and timer_header equals false:
             error "expected an event phrase after when"
         set name to ""
         while name equals "":
@@ -99,13 +172,35 @@ define event_compile_run with source, path, triggers, run_start:
             if declared has key candidate:
                 skip next
             set name to candidate
+        if timer_header equals true:
+            if length of ws not_equals 3 or item 3 of ws not_equals "seconds":
+                error "expected every/after NUMBER seconds: in the native CLI"
+            set duration to event_timer_units with item 2 of ws
+            if duration less_than 0:
+                error "native timer duration must be a non-negative number literal with at most three decimal places"
+            if head equals "every" and duration equals 0:
+                error "every interval must be greater than 0 seconds"
+            set repeating to "false"
+            if head equals "every":
+                set repeating to "true"
+            set registration to "__azra_timer_register with " + name + ", " + duration + ", " + repeating
+            set registration_line to tokenize_line with registration
+            if original not_equals nothing:
+                set key "origin" of registration_line to original
+            add registration_line to result
+            set params to empty list
+            add "__azra_timer_arg" to params
+            set has_timers to true
         set lowered to "define", name, "with"
         for each param in params:
             add param to lowered
         set key "words" of ln to lowered
         add ln to result
         set handler to empty map
-        set key "phrase" of handler to event_normalize with join phrase_parts with " "
+        set normalized to event_normalize with join phrase_parts with " "
+        if timer_header equals true:
+            set normalized to ""
+        set key "phrase" of handler to normalized
         set key "name" of handler to name
         set key name of event_names to true
         set key "arity" of handler to length of params
@@ -114,6 +209,11 @@ define event_compile_run with source, path, triggers, run_start:
         event_emit_calls with result, handlers, "game starts", false
         for each phrase in triggers:
             event_emit_calls with result, handlers, phrase, true
+        if ticks greater_than 0:
+            set temp_name to "__azra_timer_due"
+            while used_words has key temp_name:
+                set temp_name to temp_name + "_"
+            event_append_tick_loop with result, handlers, ticks, temp_name, has_timers
     set code to compile_source_lines with result
     if length of handlers equals 0:
         give back code

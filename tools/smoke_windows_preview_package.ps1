@@ -128,6 +128,15 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($eventResult -join ',') -cne '4,6') {
             throw "The installed compiler could not run startup and repeated events: $eventResult"
         }
+        [IO.File]::WriteAllLines((Join-Path $sample 'frame timers.vibe'), @(
+            'when game updates:', '    say "frame"',
+            'after 0.025 seconds:', '    say "once"',
+            'every 0.025 seconds:', '    say "repeat"'
+        ))
+        $timerResult = & $azra run 'frame timers.vibe' --ticks=3
+        if ($LASTEXITCODE -ne 0 -or ($timerResult -join ',') -cne 'frame,frame,once,repeat,frame,repeat') {
+            throw "The installed compiler could not run virtual frame timers: $timerResult"
+        }
         $result = & $azra run 'main.vibe'
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"

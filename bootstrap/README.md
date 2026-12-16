@@ -292,4 +292,9 @@ neither Rust nor a separate Azravibe installation.
 
 The preview's `azra run program.vibe` also runs top-level `when game starts:`
 handlers. Pass `--trigger "event phrase"` multiple times to run named handlers
-in order. This is CLI event dispatch, not frame ticks or timed handlers.
+in order. Pass `--ticks N` to advance a virtual 60 Hz clock without waiting
+in real time. The runner fires parameterless `when game updates:` handlers
+before the timers due on each frame. Top-level `after N seconds:` and
+`every N seconds:` accept literal durations with up to three decimal places.
+This preview caps frame counts at 1,000,000 and does not yet provide a
+frame-delta argument or timers in standalone apps.
