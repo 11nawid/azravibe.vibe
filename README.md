@@ -20,6 +20,8 @@
 Azravibe is a general-purpose programming language. Its source files use
 the `.vibe` extension, and its command-line tool is called `azra`.
 
+**Try it:** [Download the self-hosted Windows x64 preview](https://github.com/11nawid/azravibe.vibe/releases/tag/v0.0.9-windows-preview.1). No Rust installation is needed. The stable installer is unchanged.
+
 The original interpreter is written in Rust. The self-hosted Windows
 compiler is written in Azravibe and can rebuild itself without Rust from
 an existing native compiler. Two successive Windows builds matched byte
