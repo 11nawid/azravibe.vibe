@@ -23,8 +23,40 @@ New-Item -ItemType Directory -Path $sample | Out-Null
 try {
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
     $installer = Join-Path (Split-Path -Parent $PSScriptRoot) 'install/install-native-preview.ps1'
+    $isolatedPath = $env:Path
+    $userPath = [Environment]::GetEnvironmentVariable('Path','User')
     & $installer -Package $packagePath -InstallDir $bin
+    if ($env:Path -cne $isolatedPath) { throw 'A default preview install changed the terminal PATH.' }
     $azra = Join-Path $bin 'azra.exe'
+
+    $activeBin = Join-Path $root 'activated bin'
+    $wrongChecksum = Join-Path $root 'wrong.sha256'
+    [IO.File]::WriteAllText($wrongChecksum, ('0' * 64))
+    $rejected = $false
+    try { & $installer -Package $packagePath -Checksum $wrongChecksum -InstallDir $activeBin -AddToSessionPath }
+    catch { if ($_.Exception.Message -notlike 'Package checksum mismatch*') { throw }; $rejected = $true }
+    if (-not $rejected -or $env:Path -cne $isolatedPath -or (Test-Path -LiteralPath $activeBin)) {
+        throw 'A failed activation changed PATH or created an installation.'
+    }
+
+    $env:Path = "$isolatedPath;`"$activeBin\`""
+    & $installer -Package $packagePath -InstallDir $activeBin -AddToSessionPath
+    if ($env:Path -cne "$activeBin;$isolatedPath") {
+        throw 'Activation did not put the preview first and deduplicate PATH.'
+    }
+    $resolved = (Get-Command azra.exe -CommandType Application).Source
+    if ($resolved -ine (Join-Path $activeBin 'azra.exe')) {
+        throw "The terminal found the wrong compiler: $resolved"
+    }
+    $activeVersion = & azra.exe --version
+    if ($LASTEXITCODE -ne 0 -or ($activeVersion -join '') -notmatch '^Azravibe \S+ \(native Windows x64 preview\)$') {
+        throw "The activated preview is not runnable: $activeVersion"
+    }
+    if ([Environment]::GetEnvironmentVariable('Path','User') -cne $userPath) {
+        throw 'Activation changed permanent user PATH.'
+    }
+    Write-Output 'Preview activation passed without changing permanent PATH.'
+    $env:Path = $isolatedPath
     $version = & $azra --version
     if ($LASTEXITCODE -ne 0 -or ($version -join '') -notmatch '^Azravibe \S+ \(native Windows x64 preview\)$') {
         throw "Unexpected compiler version: $version"

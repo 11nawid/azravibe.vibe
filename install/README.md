@@ -17,6 +17,20 @@ This installs `azra.exe` and `azra-lsp.exe` to `%LOCALAPPDATA%\Azravibe\bin`,
 adds that folder to your user PATH (new terminals), and installs the `.vibe`
 VS Code extension if `code` is available.
 
+### Self-hosted Windows preview
+
+With the Windows x64 preview ZIP and its matching `.sha256` file together,
+run this from the repository in PowerShell:
+
+```powershell
+.\install\install-native-preview.ps1 -Package .\azravibe-windows-x64-native-preview.zip -AddToSessionPath
+azra.exe --version
+```
+
+`-AddToSessionPath` chooses the preview for the current terminal only. It does
+not change permanent PATH or replace your normal Azravibe installation.
+Omit the switch to install without changing this terminal's PATH.
+
 ## Linux / macOS
 
 ```sh

@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Install')][string]$Package,
     [Parameter(ParameterSetName='Install')][string]$Checksum,
     [Parameter(ParameterSetName='Install')][switch]$Upgrade,
+    [Parameter(ParameterSetName='Install')][switch]$AddToSessionPath,
     [Parameter(Mandatory,ParameterSetName='Rollback')][switch]$Rollback,
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'AzravibePreview\bin')
 )
@@ -14,6 +15,9 @@ $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFrom
 $destination = [IO.Path]::GetFullPath($destination).TrimEnd([char]'\')
 if ($destination -eq [IO.Path]::GetPathRoot($destination).TrimEnd([char]'\')) {
     throw 'Choose an installation directory below the drive root.'
+}
+if ($AddToSessionPath -and $destination.IndexOfAny([char[]]';"') -ge 0) {
+    throw 'Choose an installation directory without semicolons or quotes to add it to PATH.'
 }
 $exe = Join-Path $destination 'azra.exe'
 $backup = Join-Path $destination 'azra.previous.exe'
@@ -82,7 +86,17 @@ try {
             } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
         } finally { $archive.Dispose() }
     } finally { $stream.Dispose() }
-    Write-Host "Azravibe native preview installed at $exe. PATH was not changed."
+    if ($AddToSessionPath) {
+        # Prefer this explicit preview selection without editing the registry or global PATH.
+        $remaining = @($env:Path -split ';' | Where-Object {
+            -not [string]::IsNullOrWhiteSpace($_) -and
+            $_.Trim().Trim([char]'"').Replace('/','\').TrimEnd([char]'\') -ine $destination
+        })
+        $env:Path = (@($destination) + $remaining) -join ';'
+        Write-Host "Azravibe native preview installed at $exe. Added to this terminal's PATH only."
+    } else {
+        Write-Host "Azravibe native preview installed at $exe. PATH was not changed."
+    }
     Write-Output $exe
 } finally {
     if ($locked) { $mutex.ReleaseMutex() }
