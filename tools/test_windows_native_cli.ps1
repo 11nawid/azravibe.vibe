@@ -62,7 +62,7 @@ Assert-Smoke ($run.Exit -eq 0 -and ($run.Text -replace '\r\n', $lf) -ceq ('insid
 $vmBefore = Invoke-Smoke $Compiler @('run','--vm',$file)
 $vmAfter = Invoke-Smoke $Compiler @('run',$file,'--vm')
 Assert-Smoke ($vmBefore.Exit -eq 0 -and $vmAfter.Exit -eq 0 -and $vmBefore.Text -ceq $run.Text -and $vmAfter.Text -ceq $run.Text) 'legacy run --vm flag works in either order'
-$badRun = Invoke-Smoke $Compiler @('run',$file,'--ticks','2')
+$badRun = Invoke-Smoke $Compiler @('run',$file,'--not-a-run-option')
 Assert-Smoke ($badRun.Exit -ne 0 -and $badRun.Text -like '*unsupported run option*' -and $badRun.Text -notlike '*inside*') 'unsupported run flags fail before execution'
 $badBuild = Invoke-Smoke $Compiler @('build',$file,'--out')
 Assert-Smoke ($badBuild.Exit -eq 1 -and $badBuild.Text -like '*usage: azra build*') 'incomplete build option rejected'
