@@ -279,3 +279,13 @@ tools/fmt.vibe formats .vibe sources: tabs become four spaces, each block is
 indented with exactly four spaces per level, comment-only lines keep their
 indentation and trailing whitespace is removed. Verified by
 `bootstrap/tests/fmt.vibe` (`formatter test passed`).
+
+### Standalone apps in the Windows native preview
+
+`azra build app.vibe --out app.exe` uses direct machine code where supported.
+For programs that use maps, collection mutations such as sorting, or error
+handling, it can include the Azravibe runtime in the same executable. Use
+`--runtime` to select that path explicitly. It resolves source imports at build
+time and includes the expanded source (up to 8 MiB); it does not hide the source
+or bundle data files opened by the program at runtime. The generated app needs
+neither Rust nor a separate Azravibe installation.

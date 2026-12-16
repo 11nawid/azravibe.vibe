@@ -123,6 +123,49 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne 'Hello from Azravibe!') {
             throw "The installed compiler could not run the example: $result"
         }
+        $portable = Join-Path $root 'standalone apps'
+        New-Item -ItemType Directory -Path $portable | Out-Null
+        $cases = @(
+            @{ Source = 'priority queue.vibe'; Name = 'queue'; Expected = 'now,later,null' }
+            @{ Source = 'validate sample.vibe'; Name = 'validation'; Expected = 'validation failed for email' }
+            @{ Source = 'callback.vibe'; Name = 'callback'; Expected = '0,2,4' }
+        )
+        foreach ($case in $cases) {
+            $app = Join-Path $portable ($case.Name + '.exe')
+            & $azra build $case.Source --out $app
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $app -PathType Leaf)) {
+                throw "Standalone build failed for $($case.Source)"
+            }
+            Push-Location $portable
+            try {
+                $output = & $app
+                if ($LASTEXITCODE -ne 0 -or ($output -join ',') -cne $case.Expected) {
+                    throw "Standalone launch failed for $($case.Source): $output"
+                }
+            } finally {
+                Pop-Location
+            }
+        }
+        $forcedApp = Join-Path $portable 'forced runtime.exe'
+        & $azra build 'main.vibe' --runtime --out $forcedApp
+        if ($LASTEXITCODE -ne 0) { throw 'Explicit runtime build failed.' }
+        Push-Location $portable
+        try {
+            $output = & $forcedApp
+            if ($LASTEXITCODE -ne 0 -or ($output -join '') -cne 'Hello from Azravibe!') {
+                throw "Explicit runtime app failed: $output"
+            }
+        } finally {
+            Pop-Location
+        }
+        $broken = Join-Path $portable 'invalid length.exe'
+        $bytes = [IO.File]::ReadAllBytes($forcedApp)
+        [BitConverter]::GetBytes([long]8388609).CopyTo($bytes, $bytes.Length - 16)
+        [IO.File]::WriteAllBytes($broken,$bytes)
+        $brokenOutput = & $broken --version
+        if ($LASTEXITCODE -ne 1 -or ($brokenOutput -join '') -cne 'could not read the standalone program') {
+            throw "Invalid standalone footer was not rejected safely: $brokenOutput"
+        }
         & $azra build 'main.vibe' --out 'hello world.exe'
         if ($LASTEXITCODE -ne 0) { throw 'The installed compiler could not build the example.' }
         $result = & '.\hello world.exe'

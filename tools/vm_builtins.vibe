@@ -41,6 +41,8 @@ set h_registry_mkdir to 0
 set h_registry_copy to 0
 set h_registry_move to 0
 set h_registry_nonce to 0
+set h_app_read to 0
+set h_app_pack to 0
 set h_repl_line to 0
 set h_repl_prompt to 0
 set h_error to 0
@@ -88,6 +90,8 @@ define vm_init_names:
     set h_registry_copy to host_lit with "registry_copy"
     set h_registry_move to host_lit with "registry_move"
     set h_registry_nonce to host_lit with "registry_nonce"
+    set h_app_read to host_lit with "standalone_read"
+    set h_app_pack to host_lit with "standalone_pack"
     set h_repl_line to host_lit with "repl_readline"
     set h_repl_prompt to host_lit with "repl_prompt"
     set h_error to host_lit with "error"

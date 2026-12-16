@@ -12,7 +12,7 @@ use "repl.vibe"
 define print_help:
     say "Azravibe native Windows preview"
     say "USAGE: azra [--version | --help]"
-    say "  azra build FILE [--name NAME] [--out PATH]  build a native Windows executable"
+    say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
     say "  azra run FILE [--vm]          compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
     say "  azra repl                     open the interactive prompt"
@@ -76,15 +76,20 @@ define cli_build_args with argv:
     set index to 2
     set source_path to ""
     set output_path to ""
-    set usage to "usage: azra build FILE [--name NAME] [--out PATH]"
+    set force_runtime to false
+    set usage to "usage: azra build FILE [--name NAME] [--out PATH] [--runtime]"
     while index less_than= count:
         set arg to item index of argv
+        if arg equals "--runtime":
+            set force_runtime to true
+            add 1 to index
+            skip next
         if arg equals "--name" or arg equals "--out":
             add 1 to index
             if index greater_than count:
                 error usage + "; missing value for " + arg
             set value to item index of argv
-            if value equals "" or value equals "--name" or value equals "--out":
+            if value equals "" or value equals "--name" or value equals "--out" or value equals "--runtime":
                 error usage + "; missing value for " + arg
             if arg equals "--out":
                 set output_path to value
@@ -100,29 +105,52 @@ define cli_build_args with argv:
         error usage
     if output_path equals "":
         set output_path to cli_default_build_path with source_path
-    cli_build with source_path, output_path
+    cli_build with source_path, output_path, force_runtime
     give back 0
 
-define cli_build with path, out:
+define cli_build with path, out, force_runtime:
     set source to cli_read_source with path
-    set code to compile_source_file with source, path
+    set expanded to resolve_file_uses with source, path
+    set code to compile_source with expanded
+    set needs_runtime to force_runtime
+    set functions to empty map
+    for each ins in code:
+        if key "op" of ins equals "funcdef":
+            set function_name to key "arg" of ins
+            set key function_name of functions to true
     for each ins in code:
         set opcode to key "op" of ins
-        if opcode equals "tryon":
-            error "try is supported by azra run, not by standalone Windows builds"
-        if opcode equals "raise":
-            error "fail with is supported by azra run, not by standalone Windows builds"
-        if opcode equals "removevalue":
-            error "remove VALUE is supported by azra run, not by standalone Windows builds"
-        if opcode equals "removekey":
-            error "remove key is supported by azra run, not by standalone Windows builds"
-        if opcode equals "clear" or opcode equals "reverse" or opcode equals "sort":
-            error opcode + " is supported by azra run, not by standalone Windows builds"
+        if opcode equals "tryon" or opcode equals "raise" or opcode equals "removevalue" or opcode equals "removekey":
+            set needs_runtime to true
+        if opcode equals "load":
+            set symbol to key "arg" of ins
+            if functions has key symbol:
+                set needs_runtime to true
+        if opcode equals "clear" or opcode equals "reverse" or opcode equals "sort" or opcode equals "setkey":
+            set needs_runtime to true
+    if needs_runtime equals true:
+        set parent to dir_of with out
+        set ignored_result to cli_create_output_dir with parent
+        set packed to standalone_pack with out, expanded
+        if packed equals -2:
+            error "standalone program source must be between 1 byte and 8 MiB"
+        if packed not_equals 1:
+            error "could not write standalone executable: " + out
+        say "built:", out, "(Azravibe runtime included)"
+        give back 0
     set pe to build_bytecode_exe with code
     set parent to dir_of with out
     set ignored_result to cli_create_output_dir with parent
     write pe to file out
     say "built:", out, length of pe, "bytes"
+
+define cli_start with:
+    set source to standalone_read with
+    if source not_equals nothing:
+        set code to compile_source with source
+        execute with code
+        give back 0
+    main with cli_args with
 
 define cli_run with path:
     set source to cli_read_source with path
@@ -309,4 +337,4 @@ define main with argv:
         give back 0
     error "unknown command: " + command + "; run azra --help"
 
-main with cli_args with
+cli_start with

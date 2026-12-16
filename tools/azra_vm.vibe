@@ -221,6 +221,29 @@ define vm_call_builtin with h, n:
     if h equals h_registry_nonce:
         set proc_id to GetCurrentProcessId with
         give back vm_num with proc_id
+    if h equals h_app_read:
+        set ptr to host_app_read with
+        if ptr equals 0:
+            give back vm_null with
+        if ptr equals -1:
+            set ignored_result to host_say with "could not read the standalone program"
+            give back host_exit with 1
+        give back vm_str with ptr
+    if h equals h_app_pack:
+        if n not_equals 2:
+            give back vm_num with 0
+        set dest_val to host_peek with ARG_BASE
+        set source_val to host_peek with ARG_BASE + 8
+        set dest_type to vm_tag with dest_val
+        set source_type to vm_tag with source_val
+        if dest_type not_equals 1:
+            give back vm_num with 0
+        if source_type not_equals 1:
+            give back vm_num with 0
+        set dest_ptr to vm_payload with dest_val
+        set source_ptr to vm_payload with source_val
+        set packed to host_app_pack with dest_ptr, source_ptr
+        give back vm_num with packed
     if h equals h_repl_line:
         set input_ptr to host_repl_line with
         if input_ptr equals 0:

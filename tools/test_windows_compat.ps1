@@ -74,9 +74,9 @@ Fixture 'json_nested.vibe' @('set tree to parse json read file "nested.json"', '
 Fixture 'unicode_length.vibe' @("set word to `"caf$([char]0xE9)`"", 'say length of word')
 Fixture 'unicode_output.vibe' "say `"caf$([char]0xE9)`""
 [IO.File]::WriteAllText((Join-Path $stage 'nested.json'), '{"values":[3,{"label":"tea"}]}')
-function Run-Case([string]$exe, [string[]]$argv) {
+function Run-Case([string]$exe, [string[]]$argv, [string]$workingDirectory = $stage) {
     $info = [Diagnostics.ProcessStartInfo]::new($exe)
-    $info.WorkingDirectory = $stage
+    $info.WorkingDirectory = $workingDirectory
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
@@ -130,18 +130,12 @@ try {
     $badClearRef = Run-Case $Reference @('run','invalid_clear.vibe')
     $badClearNative = Run-Case $Native @('run','invalid_clear.vibe')
     Result 'clear rejects a non-collection without crashing' ($badClearRef.Exit -gt 0 -and $badClearNative.Exit -gt 0 -and $badClearNative.Text -like '*clear requires*') "Rust=$($badClearRef.Exit); native=$($badClearNative.Exit) ($($badClearNative.Text))"
-    $badClearBuild = Run-Case $Native @('build','clear_collections.vibe','--out','clear-output.exe')
-    Result 'standalone build rejects clear rather than dropping it' ($badClearBuild.Exit -gt 0 -and $badClearBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'clear-output.exe')) "$($badClearBuild.Exit) ($($badClearBuild.Text))"
     $badReverseRef = Run-Case $Reference @('run','invalid_reverse.vibe')
     $badReverseNative = Run-Case $Native @('run','invalid_reverse.vibe')
     Result 'reverse rejects a non-list without crashing' ($badReverseRef.Exit -gt 0 -and $badReverseNative.Exit -gt 0 -and $badReverseNative.Text -like '*reverse requires a list*') "Rust=$($badReverseRef.Exit); native=$($badReverseNative.Exit) ($($badReverseNative.Text))"
-    $badReverseBuild = Run-Case $Native @('build','reverse_lists.vibe','--out','reverse-output.exe')
-    Result 'standalone build rejects reverse rather than dropping it' ($badReverseBuild.Exit -gt 0 -and $badReverseBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'reverse-output.exe')) "$($badReverseBuild.Exit) ($($badReverseBuild.Text))"
     $badSortRef = Run-Case $Reference @('run','invalid_sort.vibe')
     $badSortNative = Run-Case $Native @('run','invalid_sort.vibe')
     Result 'sort rejects mixed types without crashing' ($badSortRef.Exit -gt 0 -and $badSortNative.Exit -gt 0 -and $badSortNative.Text -like '*sort requires all numbers or all strings*') "Rust=$($badSortRef.Exit); native=$($badSortNative.Exit) ($($badSortNative.Text))"
-    $badSortBuild = Run-Case $Native @('build','native_sort.vibe','--out','sort-output.exe')
-    Result 'standalone build rejects sort rather than dropping it' ($badSortBuild.Exit -gt 0 -and $badSortBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'sort-output.exe')) "$($badSortBuild.Exit) ($($badSortBuild.Text))"
     $badCallback = Run-Case $Native @('run','callback_wrong_arity.vibe')
     Result 'callback call reports wrong arity with source line' ($badCallback.Exit -gt 0 -and $badCallback.Text -like '*42*' -and $badCallback.Text -like '*callback_wrong_arity.vibe:5: runtime error: wrong number of arguments for twice*') "$($badCallback.Exit) ($($badCallback.Text))"
     $notCallback = Run-Case $Native @('run','noncallable_map.vibe')
@@ -149,8 +143,6 @@ try {
     $badKeyRef = Run-Case $Reference @('run','invalid_remove_map_key.vibe')
     $badKeyNative = Run-Case $Native @('run','invalid_remove_map_key.vibe')
     Result 'remove key rejects a non-string key without crashing' ($badKeyRef.Exit -gt 0 -and $badKeyNative.Exit -gt 0 -and $badKeyNative.Text -like '*remove key requires a string key*') "Rust=$($badKeyRef.Exit); native=$($badKeyNative.Exit) ($($badKeyNative.Text))"
-    $badKeyBuild = Run-Case $Native @('build','remove_map_key.vibe','--out','remove-key-output.exe')
-    Result 'standalone build rejects remove key rather than dropping it' ($badKeyBuild.Exit -gt 0 -and $badKeyBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'remove-key-output.exe')) "$($badKeyBuild.Exit) ($($badKeyBuild.Text))"
     $badIndexRef = Run-Case $Reference @('run','remove_index_range.vibe')
     $badIndexNative = Run-Case $Native @('run','remove_index_range.vibe')
     Result 'remove item rejects an out-of-range index' ($badIndexRef.Exit -gt 0 -and $badIndexNative.Exit -gt 0 -and $badIndexNative.Text -like '*out of range*') "Rust=$($badIndexRef.Exit); native=$($badIndexNative.Exit) ($($badIndexNative.Text))"
@@ -165,8 +157,27 @@ try {
     Result 'catch restores caller state and break removes the handler' ($unwindRef.Exit -gt 0 -and $unwindNative.Exit -gt 0 -and $unwindRef.Text -like '*failure 9 5*' -and $unwindNative.Text -like '*failure 9 5*' -and $unwindNative.Text -like '*runtime error: outside*' -and $unwindNative.Text -notlike '*unexpected*') "Rust=$($unwindRef.Exit) ($($unwindRef.Text)); native=$($unwindNative.Exit) ($($unwindNative.Text))"
     $noCatch = Run-Case $Native @('check','try_missing_handler.vibe')
     Result 'check rejects a try without a handler' ($noCatch.Exit -gt 0 -and $noCatch.Text -like '*expected if error as NAME*') "$($noCatch.Exit) ($($noCatch.Text))"
-    $badTryBuild = Run-Case $Native @('build','try_in_function.vibe','--out','try-output.exe')
-    Result 'standalone build rejects try rather than dropping it' ($badTryBuild.Exit -gt 0 -and $badTryBuild.Text -like '*not by standalone Windows builds*' -and -not (Test-Path -LiteralPath 'try-output.exe')) "$($badTryBuild.Exit) ($($badTryBuild.Text))"
+    $launch = Join-Path $stage 'standalone launch'
+    New-Item -ItemType Directory -Path $launch | Out-Null
+    foreach ($file in @('clear_collections','reverse_lists','native_sort','remove_map_key','try_in_function')) {
+        $source = "$file.vibe"
+        $ref = Run-Case $Reference @('run',$source)
+        $portable = Join-Path $launch "$file.exe"
+        $build = Run-Case $Native @('build',$source,'--out',$portable)
+        $run = $null
+        if ($build.Exit -eq 0 -and (Test-Path -LiteralPath $portable -PathType Leaf)) {
+            $originalPath = $env:PATH
+            Push-Location $launch
+            try {
+                $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+                $run = Run-Case $portable @() $launch
+            } finally {
+                $env:PATH = $originalPath
+                Pop-Location
+            }
+        }
+        Result "standalone build and launch $file" ($ref.Exit -eq 0 -and $null -ne $run -and $run.Exit -eq 0 -and $ref.Text -ceq $run.Text) "build=$($build.Exit) ($($build.Text)); expected=$($ref.Text); standalone=$($run.Text)"
+    }
     foreach ($badString in @('unterminated_interpolation.vibe','invalid_interpolation.vibe')) {
         $left = Run-Case $Reference @('check',$badString)
         $right = Run-Case $Native @('check',$badString)

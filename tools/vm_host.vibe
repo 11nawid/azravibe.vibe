@@ -480,3 +480,136 @@ define host_registry_mkdir with path_ptr:
 define host_exit with code:
     set ignored_result to ExitProcess with code
     give back 0
+
+note: Versioned standalone footer: length (u64), then ASCII AZVAPP01.
+note: Only the fixed footer is read when starting a normal compiler.
+define host_app_read_exact with handle, addr, count, box:
+    set ignored_result to host_poke with box, 0
+    set ok to ReadFile with handle, addr, count, box, 0
+    if ok equals 0:
+        give back 0
+    set got to host_peek with box
+    if got not_equals count:
+        give back 0
+    give back 1
+
+define host_app_write_exact with handle, addr, count, box:
+    set ignored_result to host_poke with box, 0
+    set ok to WriteFile with handle, addr, count, box, 0
+    if ok equals 0:
+        give back 0
+    set got to host_peek with box
+    if got not_equals count:
+        give back 0
+    give back 1
+
+define host_app_self_path:
+    set path_ptr to host_new with 32768
+    set got to GetModuleFileNameA with 0, path_ptr, 32768
+    if got less_than 1:
+        give back 0
+    if got greater_than= 32768:
+        give back 0
+    give back path_ptr
+
+define host_app_read with:
+    set self_path to host_app_self_path with
+    if self_path equals 0:
+        give back -1
+    set handle to CreateFileA with self_path, 2147483648, 1, 0, 3, 128, 0
+    if handle equals -1:
+        give back -1
+    set footer to host_new with 24
+    set box to footer + 16
+    set ignored_result to host_poke with box, 0
+    set size to GetFileSize with handle, box
+    set high to host_peek with box
+    if high not_equals 0:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    if size greater_than 2147483647:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    if size less_than 16:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    set pos to SetFilePointer with handle, size - 16, 0, 0
+    if pos not_equals size - 16:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    set ok to host_app_read_exact with handle, footer, 16, box
+    if ok equals 0:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    set tag to host_peek with footer + 8
+    if tag not_equals 3544421212364364353:
+        set ignored_result to CloseHandle with handle
+        give back 0
+    set count to host_peek with footer
+    if count less_than 1:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    if count greater_than 8388608:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    if count greater_than size - 16:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    set start to size - 16 - count
+    set pos to SetFilePointer with handle, start, 0, 0
+    if pos not_equals start:
+        set ignored_result to CloseHandle with handle
+        give back -1
+    set source_ptr to host_new with count + 1
+    set ok to host_app_read_exact with handle, source_ptr, count, box
+    set ignored_result to CloseHandle with handle
+    if ok equals 0:
+        give back -1
+    set ignored_result to host_poke_byte with source_ptr + count, 0
+    set actual to host_strlen2 with source_ptr
+    if actual not_equals count:
+        give back -1
+    give back source_ptr
+
+define host_app_pack with dest, source_ptr:
+    set count to host_strlen2 with source_ptr
+    if count less_than 1:
+        give back -2
+    if count greater_than 8388608:
+        give back -2
+    set self_path to host_app_self_path with
+    if self_path equals 0:
+        give back 0
+    set pid to GetCurrentProcessId with
+    set tick to GetTickCount64 with
+    set pid_text to host_num_to_str with pid
+    set tick_text to host_num_to_str with tick
+    set suffix to host_str_concat with ".azravibe-tmp-", pid_text
+    set suffix to host_str_concat with suffix, "-"
+    set suffix to host_str_concat with suffix, tick_text
+    set stage to host_str_concat with dest, suffix
+    set copied to CopyFileA with self_path, stage, 1
+    if copied equals 0:
+        give back 0
+    set handle to CreateFileA with stage, 1073741824, 0, 0, 3, 128, 0
+    if handle equals -1:
+        set ignored_result to DeleteFileA with stage
+        give back 0
+    set pos to SetFilePointer with handle, 0, 0, 2
+    set success to 0
+    if pos greater_than 0:
+        set footer to host_new with 24
+        set ignored_result to host_poke with footer, count
+        set ignored_result to host_poke with footer + 8, 3544421212364364353
+        set success to host_app_write_exact with handle, source_ptr, count, footer + 16
+        if success equals 1:
+            set success to host_app_write_exact with handle, footer, 16, footer + 16
+    set closed to CloseHandle with handle
+    if closed equals 0:
+        set success to 0
+    if success equals 1:
+        set moved to MoveFileExA with stage, dest, 1
+        if moved not_equals 0:
+            give back 1
+    set ignored_result to DeleteFileA with stage
+    give back 0
