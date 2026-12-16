@@ -315,7 +315,8 @@ define execute_at with code, st, start:
     set recover to key "recover" of st
     set trace to key "trace" of st
     set key "failure" of st to ""
-    set key "stack" of st to empty list
+    set operand_stack to empty list
+    set key "stack" of st to operand_stack
     set key "frames" of st to empty list
     set key "pending_error" of st to nothing
     set handlers to empty list
@@ -363,7 +364,8 @@ define execute_at with code, st, start:
             add 1 to pc
             skip next
         if op equals "push":
-            push_to with st, key "arg" of ins
+            set literal to key "arg" of ins
+            add literal to operand_stack
             add 1 to pc
             skip next
         if op equals "load":
@@ -380,7 +382,7 @@ define execute_at with code, st, start:
                     stop loop
                 set cur_env to key "__parent" of cur_env
             if found equals true:
-                push_to with st, value
+                add value to operand_stack
             otherwise:
                 set funcs to key "funcs" of st
                 if funcs has key name:
