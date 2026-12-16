@@ -123,12 +123,29 @@ define event_append_gui_loop with lines, handlers, event_var, gui_next:
     add tokenize_line with "    " + assignment to lines
 
 define event_compile_run with source, path, triggers, run_start, ticks:
-    give back event_compile with source, path, triggers, run_start, ticks, ""
+    give back event_compile with source, path, triggers, run_start, ticks, "", false
 
 define event_compile_gui with source, path, gui_next:
-    give back event_compile with source, path, empty list, false, 0, gui_next
+    give back event_compile with source, path, empty list, false, 0, gui_next, false
 
-define event_compile with source, path, triggers, run_start, ticks, gui_next:
+define event_compile_http with source, path:
+    give back event_compile with source, path, empty list, false, 0, "", true
+
+define event_append_http_loop with lines, handlers, request_var:
+    set statement to "set " + request_var + " to __azra_http_next with"
+    add tokenize_line with "while true:" to lines
+    add tokenize_line with "    " + statement to lines
+    add tokenize_line with "    try:" to lines
+    set calls to empty list
+    event_emit_calls with calls, handlers, "http request", false, request_var
+    for each call_line in calls:
+        set key "indent" of call_line to 8
+        add call_line to lines
+    add tokenize_line with "        __azra_http_finish with false" to lines
+    add tokenize_line with "    if error as " + request_var + ":" to lines
+    add tokenize_line with "        __azra_http_finish with true" to lines
+
+define event_compile with source, path, triggers, run_start, ticks, gui_next, is_http:
     set loaded to resolve_runtime_file with source, path
     set lines to tokenize_source with key "source" of loaded
     set origins to key "origins" of loaded
@@ -141,7 +158,7 @@ define event_compile with source, path, triggers, run_start, ticks, gui_next:
     for each ln in lines:
         set ws to key "words" of ln
         for each token in ws:
-            if token starts with "__azra_timer_" or token starts with "__azra_gui_event":
+            if token starts with "__azra_timer_" or token starts with "__azra_gui_event" or token starts with "__azra_http_request":
                 set key token of used_words to true
         if length of ws greater_than 1:
             if item 1 of ws equals "define":
@@ -239,6 +256,11 @@ define event_compile with source, path, triggers, run_start, ticks, gui_next:
         while used_words has key event_var:
             set event_var to event_var + "_"
         event_append_gui_loop with result, handlers, event_var, gui_next
+    if is_http equals true:
+        set request_var to "__azra_http_request"
+        while used_words has key request_var:
+            set request_var to request_var + "_"
+        event_append_http_loop with result, handlers, request_var
     set code to compile_source_lines with result
     if length of handlers equals 0:
         give back code

@@ -1,0 +1,206 @@
+note: Minimal local HTTP/1.x server. One request per connection, bounded text bodies.
+define web_content_length with head, port:
+    set lines to split head by "\r\n"
+    set request_line to item 1 of lines
+    set words to split request_line by " "
+    set version to last item of words
+    set needs_host to version equals "HTTP/1.1"
+    remove item 1 from lines
+    set loopback to "127.0.0.1:" + port
+    set localhost to "localhost:" + port
+    set count to 0
+    set has_length to false
+    set has_host to false
+    set has_origin to false
+    for each line in lines:
+        set fields to split line by ":"
+        if length of fields less_than 2:
+            give back -1
+        set name to lowercase of trim of item 1 of fields
+        if name equals "host" or name equals "origin":
+            remove item 1 from fields
+            set value to lowercase of trim of join fields with ":"
+            if name equals "host":
+                if has_host equals true:
+                    give back -1
+                set has_host to true
+                if port equals 80 and value equals "127.0.0.1":
+                    set value to loopback
+                if port equals 80 and value equals "localhost":
+                    set value to localhost
+                if value not_equals loopback and value not_equals localhost:
+                    give back -1
+            otherwise:
+                if has_origin equals true:
+                    give back -1
+                set has_origin to true
+                if port equals 80 and value equals "http://127.0.0.1":
+                    set value to "http://" + loopback
+                if port equals 80 and value equals "http://localhost":
+                    set value to "http://" + localhost
+                if value not_equals "http://" + loopback and value not_equals "http://" + localhost:
+                    give back -1
+        if name equals "transfer-encoding":
+            give back -1
+        if name equals "expect":
+            give back -1
+        if name equals "content-length":
+            if has_length equals true or length of fields not_equals 2:
+                give back -1
+            set has_length to true
+            set raw to trim of item 2 of fields
+            set count to event_uint with raw, 1048576
+            if count less_than 0:
+                give back -1
+    if needs_host equals true and has_host equals false:
+        give back -1
+    give back count
+
+define web_reason with status:
+    if status equals 200:
+        give back "OK"
+    if status equals 201:
+        give back "Created"
+    if status equals 204:
+        give back "No Content"
+    if status equals 301:
+        give back "Moved Permanently"
+    if status equals 304:
+        give back "Not Modified"
+    if status equals 400:
+        give back "Bad Request"
+    if status equals 404:
+        give back "Not Found"
+    if status equals 405:
+        give back "Method Not Allowed"
+    if status equals 500:
+        give back "Internal Server Error"
+    give back "Status"
+
+define web_send_response with status, mime, body, head_only:
+    if status equals 204 or status equals 304:
+        set body to ""
+    set count to __azra_win_web with 5, body
+    set why to web_reason with status
+    set head to "HTTP/1.1 " + status + " " + why + "\r\nContent-Type: " + mime + "\r\nContent-Length: " + count + "\r\nConnection: close\r\n\r\n"
+    if head_only equals false:
+        set head to head + body
+    set ignored to __azra_win_web with 4, head
+    give back nothing
+
+define vm_web_next with st:
+    while true:
+        set head to __azra_win_web with 2
+        if head equals nothing:
+            error "the local HTTP listener stopped"
+        if head equals 0:
+            skip next
+        set count to web_content_length with head, key "web_port" of st
+        set body to __azra_win_web with 3, count
+        if body equals nothing:
+            web_send_response with 400, "text/plain; charset=utf-8", "Bad Request", false
+            skip next
+        set id to key "web_request_id" of st
+        add 1 to id
+        set request to http_request_decode with id, head, body
+        if request has key "invalid":
+            web_send_response with 400, "text/plain; charset=utf-8", "Bad Request", false
+            skip next
+        set key "web_request_id" of st to id
+        set key "web_request" of st to request
+        set key "web_responded" of st to false
+        give back request
+
+define vm_web_operation with st, name, args:
+    if name equals "__azra_http_next":
+        push_to with st, vm_web_next with st
+        give back true
+    if name equals "__azra_http_finish":
+        if key "web_responded" of st equals false:
+            set request to key "web_request" of st
+            set head_only to key "method" of request equals "HEAD"
+            set status to 404
+            set body to "404 Not Found - no HTTP handler responded"
+            if length of args greater_than 0:
+                if item 1 of args equals true:
+                    set status to 500
+                    set body to "Internal Server Error"
+            web_send_response with status, "text/plain; charset=utf-8", body, head_only
+            set key "web_responded" of st to true
+        push_to with st, nothing
+        give back true
+    if name equals "respond":
+        set request to key "web_request" of st
+        if key "web_responded" of st equals true or length of args less_than 3 or length of args greater_than 4:
+            vm_fail with st, "respond needs one active request, status, body, and optional content type"
+            give back true
+        set incoming to item 1 of args
+        if key "id" of incoming not_equals key "id" of request:
+            vm_fail with st, "respond needs the active HTTP request"
+            give back true
+        set status to item 2 of args
+        set status_text to to json status
+        set code to event_uint with status_text, 599
+        if code less_than 200:
+            vm_fail with st, "HTTP status must be an integer from 200 to 599"
+            give back true
+        set body to "" + item 3 of args
+        set mime to "text/plain; charset=utf-8"
+        if length of args equals 4:
+            set mime to "" + item 4 of args
+        if mime contains "\r" or mime contains "\n" or mime equals "":
+            vm_fail with st, "invalid response content type"
+            give back true
+        set head_only to key "method" of request equals "HEAD"
+        web_send_response with code, mime, body, head_only
+        set key "web_responded" of st to true
+        push_to with st, nothing
+        give back true
+    give back false
+
+define cli_serve with argv:
+    set path to ""
+    set port to 8080
+    set index to 2
+    while index less_than= length of argv:
+        set arg to item index of argv
+        add 1 to index
+        if arg equals "--port" or arg starts with "--port=":
+            set raw to ""
+            if arg equals "--port":
+                if index less_than= length of argv:
+                    set raw to item index of argv
+                    add 1 to index
+            otherwise:
+                set parts to split arg by "="
+                remove item 1 from parts
+                set raw to join parts with "="
+            set port to event_uint with raw, 65535
+            if port less_than 0:
+                say "error: --port requires a number between 0 and 65535"
+                host_exit with 2
+            skip next
+        if arg starts with "-":
+            say "error: unknown option " + arg
+            host_exit with 2
+        if path not_equals "":
+            say "error: unexpected argument " + arg
+            host_exit with 2
+        set path to arg
+    if path equals "":
+        say "error: azra serve requires an app file"
+        host_exit with 2
+    set source to cli_read_source with path
+    set code to event_compile_http with source, path
+    set bound to __azra_win_web with 1, port
+    if bound less_than 0:
+        error "cannot start HTTP listener on 127.0.0.1:" + port
+    say "Azravibe listening at http://127.0.0.1:" + bound + "/"
+    set session to vm_session with false
+    set key "trace" of session to true
+    set key "web" of session to true
+    set key "web_port" of session to bound
+    set key "web_request_id" of session to 0
+    set key "web_responded" of session to true
+    execute_at with code, session, 1
+    give back 0

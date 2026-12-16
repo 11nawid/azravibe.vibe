@@ -26,7 +26,8 @@ define send_text with request, status, text:
     give back true
 
 define send_json with request, status, value:
-    respond with request, status, to json value, "application/json; charset=utf-8"
+    set payload to to json value
+    respond with request, status, payload, "application/json; charset=utf-8"
     give back true
 
 define send_html with request, status, html:

@@ -1,20 +1,31 @@
 note: Convert a fully framed HTTP request into the map seen by Azravibe handlers.
 note: Socket limits and Content-Length checks belong to the transport before this step.
 define http_request_map with id, head, body:
+    set parsed to http_request_decode with id, head, body
+    if parsed has key "invalid":
+        error key "invalid" of parsed
+    give back parsed
+
+define http_bad_request with reason:
+    set result to empty map
+    set key "invalid" of result to reason
+    give back result
+
+define http_request_decode with id, head, body:
     set normalized to replace "\r\n" with "\n" in head
     set lines to split normalized by "\n"
     set start_line to item 1 of lines
     set parts to split start_line by " "
     if length of parts not_equals 3:
-        error "invalid HTTP request line"
+        give back http_bad_request with "invalid HTTP request line"
     set method to item 1 of parts
     set target to item 2 of parts
     set protocol to item 3 of parts
     set origin_form to target starts with "/"
     if method equals "" or origin_form equals false:
-        error "invalid HTTP method or request target"
+        give back http_bad_request with "invalid HTTP method or request target"
     if protocol not_equals "HTTP/1.0" and protocol not_equals "HTTP/1.1":
-        error "unsupported HTTP version"
+        give back http_bad_request with "unsupported HTTP version"
     set target_parts to split target by "?"
     set path to item 1 of target_parts
     remove item 1 from target_parts
@@ -25,9 +36,9 @@ define http_request_map with id, head, body:
         if line equals "":
             stop loop
         if line starts with " " or line starts with "\t":
-            error "invalid folded HTTP request header"
+            give back http_bad_request with "invalid folded HTTP request header"
         if not line contains ":":
-            error "invalid HTTP request header"
+            give back http_bad_request with "invalid HTTP request header"
         add line to headers
     set request to empty map
     set key "id" of request to id

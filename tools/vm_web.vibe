@@ -1,0 +1,190 @@
+note: Bounded Winsock transport for one active loopback HTTP connection.
+note: Win64 machine-code subset: keep compound conditions in separate branches.
+set web_listener to -1
+set web_client to -1
+set web_buf to 0
+set web_bytes to 0
+set web_body_at to 0
+set web_deadline to 0
+
+define web_arg with i:
+    set val to host_peek with ARG_BASE + i * 8
+    give back vm_payload with val
+
+define web_close_client:
+    if web_client not_equals -1:
+        set ignored to closesocket with web_client
+        set web_client to -1
+    give back 0
+
+define web_listen with port:
+    if port less_than 0:
+        give back -1
+    if port greater_than 65535:
+        give back -1
+    set storage to host_new with 512
+    set rc to WSAStartup with 514, storage
+    if rc not_equals 0:
+        give back -1
+    set web_listener to socket with 2, 1, 6
+    if web_listener equals -1:
+        give back -1
+    set box to storage + 448
+    set ignored to host_poke with box, 1
+    set rc to setsockopt with web_listener, 65535, -5, box, 4
+    if rc not_equals 0:
+        set ignored to closesocket with web_listener
+        give back -1
+    set addr to storage + 464
+    set network_port to htons with port
+    set ignored to host_poke with addr, 2 + network_port * 65536 + 16777343 * 4294967296
+    set ignored to host_poke with addr + 8, 0
+    set rc to bind with web_listener, addr, 16
+    if rc not_equals 0:
+        set ignored to closesocket with web_listener
+        give back -1
+    set rc to listen with web_listener, 16
+    if rc not_equals 0:
+        set ignored to closesocket with web_listener
+        give back -1
+    set ignored to host_poke with box, 16
+    set rc to getsockname with web_listener, addr, box
+    if rc not_equals 0:
+        set ignored to closesocket with web_listener
+        give back -1
+    set high to host_byte with addr + 2
+    set low to host_byte with addr + 3
+    set web_buf to host_new with 1064976
+    give back high * 256 + low
+
+define web_recv with space:
+    set now to GetTickCount64 with
+    if now greater_than web_deadline:
+        give back 0
+    set count to recv with web_client, web_buf + web_bytes, space, 0
+    note: recv returns a signed 32-bit int.
+    if count greater_than 2147483647:
+        give back 0
+    if count less_than 1:
+        give back 0
+    add count to web_bytes
+    give back count
+
+define web_copy_text with start, count:
+    set result to host_new with count + 16
+    set ignored to host_copy with result, web_buf + start, count
+    set ignored to host_poke_byte with result + count, 0
+    give back result
+
+define web_accept:
+    set ignored to web_close_client with
+    set web_client to accept with web_listener, 0, 0
+    if web_client equals -1:
+        give back vm_null with
+    set box to web_buf + 1064960
+    set ignored to host_poke with box, 2000
+    set read_timeout to setsockopt with web_client, 65535, 4102, box, 4
+    set write_timeout to setsockopt with web_client, 65535, 4101, box, 4
+    if read_timeout not_equals 0:
+        set ignored to web_close_client with
+        give back vm_num with 0
+    if write_timeout not_equals 0:
+        set ignored to web_close_client with
+        give back vm_num with 0
+    set now to GetTickCount64 with
+    set web_deadline to now + 4000
+    set web_bytes to 0
+    set web_body_at to 0
+    set i to 0
+    set matched to 0
+    while i less_than 16384:
+        if i equals web_bytes:
+            set count to web_recv with 16384 - i
+            if count equals 0:
+                stop loop
+        set b to host_byte with web_buf + i
+        if b equals 0:
+            stop loop
+        if matched equals 0:
+            if b equals 13:
+                set matched to 1
+        otherwise if matched equals 1:
+            set matched to 0
+            if b equals 10:
+                set matched to 2
+            otherwise if b equals 13:
+                set matched to 1
+        otherwise if matched equals 2:
+            set matched to 0
+            if b equals 13:
+                set matched to 3
+        otherwise:
+            set matched to 0
+            if b equals 10:
+                set web_body_at to i + 1
+                set head to web_copy_text with 0, i - 3
+                give back vm_str with head
+            otherwise if b equals 13:
+                set matched to 1
+        add 1 to i
+    set ignored to web_close_client with
+    give back vm_num with 0
+
+define web_body with count:
+    if count less_than 0:
+        give back vm_null with
+    if count greater_than 1048576:
+        give back vm_null with
+    set end_at to web_body_at + count
+    while web_bytes less_than end_at:
+        set received to web_recv with end_at - web_bytes
+        if received equals 0:
+            give back vm_null with
+    set i to web_body_at
+    while i less_than end_at:
+        set b to host_byte with web_buf + i
+        if b equals 0:
+            give back vm_null with
+        add 1 to i
+    if count greater_than 0:
+        set valid to MultiByteToWideChar with 65001, 8, web_buf + web_body_at, count, 0, 0
+        if valid equals 0:
+            give back vm_null with
+    set body to web_copy_text with web_body_at, count
+    give back vm_str with body
+
+define web_send with h:
+    set total to host_strlen2 with h
+    set sent to 0
+    while sent less_than total:
+        set count to send with web_client, h + sent, total - sent, 0
+        if count greater_than 2147483647:
+            stop loop
+        if count less_than 1:
+            stop loop
+        add count to sent
+    set ignored to web_close_client with
+    give back sent
+
+define vm_web_call with n:
+    if n less_than 1:
+        give back vm_null with
+    set op to web_arg with 0
+    if op equals 1:
+        set port to web_arg with 1
+        set bound to web_listen with port
+        give back vm_num with bound
+    if op equals 2:
+        give back web_accept with
+    if op equals 3:
+        set count to web_arg with 1
+        give back web_body with count
+    if op equals 4:
+        set data to web_arg with 1
+        set count to web_send with data
+        give back vm_num with count
+    if op equals 5:
+        set data to web_arg with 1
+        set size to host_strlen2 with data
+        give back vm_num with size
+    give back vm_null with

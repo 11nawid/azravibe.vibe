@@ -297,6 +297,10 @@ define builtin_call with st, name, args:
         vm_fail with st, first
         give back nothing
 
+    if key "web" of st equals true:
+        set handled_web to vm_web_operation with st, name, args
+        if handled_web equals true:
+            give back nothing
     if key "gui" of st equals true:
         set handled to vm_gui_operation with st, name, args
         if handled equals true:

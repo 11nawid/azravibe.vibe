@@ -122,7 +122,7 @@ define emit_patch_stub with buf, hbase, fn_rva, slot_rva:
 define native_rebuild_driver:
     note: bootstrap_cli.vibe - shared Azravibe native compiler build driver.
 
-    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/local_packages.vibe", "bootstrap/registry_packages.vibe", "bootstrap/source_diagnostics.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/vm_gui.vibe", "tools/azra_vm.vibe"
+    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/local_packages.vibe", "bootstrap/registry_packages.vibe", "bootstrap/source_diagnostics.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/vm_gui.vibe", "tools/vm_web.vibe", "tools/azra_vm.vibe"
 
     set op_map to empty map
     set key "push" of op_map to 1
@@ -196,7 +196,7 @@ define native_rebuild_driver:
             skip next
         if f equals "tools/vm_builtins.vibe":
             skip next
-        if f equals "tools/vm_json.vibe" or f equals "tools/vm_gui.vibe":
+        if f equals "tools/vm_json.vibe" or f equals "tools/vm_gui.vibe" or f equals "tools/vm_web.vibe":
             skip next
         set cli_source to cli_source + source_without_uses with f
     set cli_source to cli_source + source_without_uses with "tools/bootstrap_kernel.vibe"
@@ -208,6 +208,8 @@ define native_rebuild_driver:
     set cli_source to cli_source + source_without_uses with "tools/event_run.vibe"
     note: Embed only audited modules. These modules have no imports and their executable source is ASCII.
     set cli_source to cli_source + source_without_uses with "tools/gui_launch.vibe"
+    set cli_source to cli_source + source_without_uses with "tools/http_request.vibe"
+    set cli_source to cli_source + source_without_uses with "tools/http_serve.vibe"
     set cli_source to embed_native_std with cli_source, "nativegui", "__AZRA_EMBED_NATIVEGUI__"
     set cli_source to embed_native_std with cli_source, "http", "__AZRA_EMBED_HTTP__"
     set cli_source to embed_native_std with cli_source, "pagination", "__AZRA_EMBED_PAGINATION__"
@@ -307,8 +309,8 @@ define native_rebuild_driver:
 
     note: the CLI bytecode interns call names into the .idata string pool, while
     note: vm_init_names binds them to .text literals. Rebind them to the CLI pool.
-    set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "create_new_text", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args", "test_is_dir", "test_entries", "test_path_less", "test_run_file", "registry_home", "registry_mkdir", "registry_copy", "registry_move", "registry_nonce", "app_read", "app_pack", "repl_line", "repl_prompt", "error", "exit", "env_free", "list_free", "json_parse_ok", "win_gui"
-    set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "create_new_text_file", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv", "test_is_dir", "test_directory_entries", "test_path_less", "test_run_file_child", "registry_home", "registry_mkdir", "registry_copy", "registry_move", "registry_nonce", "standalone_read", "standalone_pack", "repl_readline", "repl_prompt", "error", "host_exit", "env_free", "list_free", "json_parse_ok", "__azra_win_gui"
+    set fix_vars to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty_list", "empty_map", "to_json", "parse_json", "read_file", "file_exists", "create_new_text", "keys", "min", "max", "current_time", "random", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "cli_args", "test_is_dir", "test_entries", "test_path_less", "test_run_file", "registry_home", "registry_mkdir", "registry_copy", "registry_move", "registry_nonce", "app_read", "app_pack", "repl_line", "repl_prompt", "error", "exit", "env_free", "list_free", "json_parse_ok", "win_gui", "win_web"
+    set fix_names to "length", "item", "key", "join", "split", "replace", "uppercase", "lowercase", "trim", "empty list", "empty map", "to json", "parse json", "read file", "file exists", "create_new_text_file", "keys of", "min", "max", "current time", "random decimal", "abs", "round", "floor", "ceil", "sqrt", "magnitude", "normalize", "get_argv", "test_is_dir", "test_directory_entries", "test_path_less", "test_run_file_child", "registry_home", "registry_mkdir", "registry_copy", "registry_move", "registry_nonce", "standalone_read", "standalone_pack", "repl_readline", "repl_prompt", "error", "host_exit", "env_free", "list_free", "json_parse_ok", "__azra_win_gui", "__azra_win_web"
     say "Preparing builtin relocation entries"
     set fix_src to "\ndefine vm_fix_names:\n"
     repeat with fi from 1 to length of fix_vars:
@@ -351,6 +353,12 @@ define native_rebuild_driver:
     set key "name" of sp to "user32.dll"
     set uf to "LoadCursorA", "RegisterClassExW", "CreateWindowExW", "PeekMessageW", "TranslateMessage", "DispatchMessageW", "DefWindowProcW", "PostQuitMessage", "GetDlgItem", "GetWindowTextW", "GetWindowTextLengthW", "SetWindowTextW", "PostMessageW", "MessageBoxW"
     set key "funcs" of sp to uf
+    add sp to specs
+
+    set sp to empty map
+    set key "name" of sp to "ws2_32.dll"
+    set wf to "WSAStartup", "socket", "bind", "listen", "accept", "getsockname", "setsockopt", "recv", "send", "closesocket", "htons"
+    set key "funcs" of sp to wf
     add sp to specs
 
     note: first pass sizes .text so .idata can start on the next page
