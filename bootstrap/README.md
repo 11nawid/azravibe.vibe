@@ -303,3 +303,7 @@ The native runner supports finite decimal literals, mixed integer and
 decimal arithmetic and comparisons, and JSON fractional/exponent values.
 Integer division stays unchanged. Decimal remainder and decimal sorting
 are not yet supported by the Windows preview.
+
+The Windows native preview also supports `read line` in scripts and in
+standalone apps. It reads the next line from standard input, returns an
+empty string for a blank line, and returns `null` at end of input.

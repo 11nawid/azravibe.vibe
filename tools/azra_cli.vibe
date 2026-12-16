@@ -124,7 +124,7 @@ define cli_build with path, out, force_runtime:
         if opcode equals "tryon" or opcode equals "raise" or opcode equals "removevalue" or opcode equals "removekey":
             set needs_runtime to true
         if opcode equals "call":
-            if key "arg" of ins equals "parse json":
+            if key "arg" of ins equals "parse json" or key "arg" of ins equals "read line":
                 set needs_runtime to true
         if opcode equals "load":
             set symbol to key "arg" of ins

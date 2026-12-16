@@ -5,11 +5,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $root ('target/native CLI smoke ' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 
-function Invoke-Smoke([string]$Exe, [string[]]$Arguments) {
+function Invoke-Smoke([string]$Exe, [string[]]$Arguments, [string]$InputText) {
     $info = [Diagnostics.ProcessStartInfo]::new($Exe)
     $info.WorkingDirectory = $stage
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
+    $hasInput = $PSBoundParameters.ContainsKey("InputText")
+    $info.RedirectStandardInput = $hasInput
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
     $info.StandardOutputEncoding = [Text.UTF8Encoding]::new()
@@ -19,6 +21,10 @@ function Invoke-Smoke([string]$Exe, [string[]]$Arguments) {
     try {
         $stdout = $proc.StandardOutput.ReadToEndAsync()
         $stderr = $proc.StandardError.ReadToEndAsync()
+        if ($hasInput) {
+            $proc.StandardInput.Write($InputText)
+            $proc.StandardInput.Close()
+        }
         if (-not $proc.WaitForExit(15000)) {
             $proc.Kill($true)
             $proc.WaitForExit()
@@ -45,6 +51,26 @@ $wrongArity = Invoke-Smoke $Compiler @('eval', ("define answer with n:`n    give
 Assert-Smoke ($wrongArity.Exit -ne 0 -and $wrongArity.Text -like '*wrong number of arguments*') 'missing function argument rejected'
 $bad = Invoke-Smoke $Compiler @('not-a-command')
 Assert-Smoke ($bad.Exit -eq 1 -and $bad.Text -like '*unknown command*') 'unknown command rejected'
+$inputProbe = Join-Path $stage 'input probe.vibe'
+$inputApp = Join-Path $stage 'input probe.exe'
+[IO.File]::WriteAllLines($inputProbe, @(
+    'say "Enter something:"',
+    'set first to read line',
+    'set second to read line',
+    'set last to read line',
+    'say "[" + first + "]"',
+    'say "[" + second + "]"',
+    'say last equals null'
+))
+$inputExpected = "Enter something:`n[hello]`n[]`ntrue"
+$inputRun = Invoke-Smoke $Compiler @('run',$inputProbe) -InputText "hello`r`n`r`n"
+Assert-Smoke ($inputRun.Exit -eq 0 -and ($inputRun.Text -replace '
+',"`n") -ceq $inputExpected) 'read line distinguishes text, an empty line, and EOF'
+$inputBuild = Invoke-Smoke $Compiler @('build',$inputProbe,'--out',$inputApp)
+Assert-Smoke ($inputBuild.Exit -eq 0 -and (Test-Path -LiteralPath $inputApp -PathType Leaf)) 'read line selects the packaged runtime'
+$inputPortable = Invoke-Smoke $inputApp @() -InputText "hello`r`n`r`n"
+Assert-Smoke ($inputPortable.Exit -eq 0 -and ($inputPortable.Text -replace '
+',"`n") -ceq $inputExpected) 'standalone app reads standard input'
 $file = Join-Path $stage 'source with spaces.vibe'
 $out = Join-Path $stage 'output with spaces.exe'
 $lf = [string][char]10

@@ -244,6 +244,16 @@ define builtin_call with st, name, args:
             give back nothing
         push_to with st, parsed_json
         give back nothing
+    if name equals "read line":
+        if length of args not_equals 0:
+            vm_fail with st, "read line takes no arguments"
+            give back nothing
+        set input_line to repl_readline with
+        if input_line equals -1:
+            vm_fail with st, "input line was too long or contained a NUL byte"
+            give back nothing
+        push_to with st, input_line
+        give back nothing
     if name equals "read file":
         push_to with st, read file first
         give back nothing

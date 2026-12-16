@@ -206,6 +206,11 @@ try {
     if ($LASTEXITCODE -ne 0 -or ($prompt -join [Environment]::NewLine) -notmatch 'azra> 42') {
         throw "The installed compiler could not run a stateful REPL session: $prompt"
     }
+    $line = @('Azravibe') | & $azra eval 'set answer to read line
+say "Hello", answer'
+    if ($LASTEXITCODE -ne 0 -or ($line -join '') -cne 'Hello Azravibe') {
+        throw "The installed compiler could not read standard input: $line"
+    }
     Write-Output "Fresh install, project test, run, standalone build, and REPL passed: $version"
 } finally {
     $env:PATH = $previousPath
