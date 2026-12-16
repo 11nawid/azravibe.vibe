@@ -278,45 +278,45 @@ define compile_block with lines, start, base_indent, offset:
             set then_code to key "code" of nested
             for each ins in then_code:
                 add ins to code
-            set next_i to key "next" of nested
+            set i to key "next" of nested
+            set exit_jumps to empty list
             emit_arg with code, "jmp", 0
-            set jmp_index to length of code
+            add length of code to exit_jumps
             patch_arg with code, jf_index, offset + length of code + 1
-            set i to next_i
-            set after_words to empty list
-            set after_indent to -1
-            if i less_than= count:
-                set after_words to key "words" of item i of lines
-                set after_indent to key "indent" of item i of lines
-            if length of after_words greater_than 0:
-                set after_head to item 1 of after_words
-                set after_second to ""
-                if length of after_words greater_than 1:
-                    set after_second to item 2 of after_words
-                if after_head equals "otherwise" and after_indent equals base_indent:
-                    if after_second equals "if":
-                        note: otherwise if COND: compile the condition here
-                        note: and jump over the body when it is false.
-                        set else_line to item i of lines
-                        if else_line has key "origin":
-                            emit_arg with code, "loc", key "origin" of else_line
-                        set r2 to parse_expr with after_words, 3
-                        emit_node with code, key "node" of r2
-                        set jf2_index to length of code + 1
-                        emit_arg with code, "jf", 0
-                        set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
-                        set other_code to key "code" of other
-                        for each ins in other_code:
-                            add ins to code
-                        patch_arg with code, jf2_index, offset + length of code + 1
-                        set i to key "next" of other
-                    otherwise:
-                        set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
-                        set other_code to key "code" of other
-                        for each ins in other_code:
-                            add ins to code
-                        set i to key "next" of other
-            patch_arg with code, jmp_index, offset + length of code + 1
+            while i less_than= count:
+                set else_line to item i of lines
+                if key "indent" of else_line not_equals base_indent:
+                    stop loop
+                set else_words to key "words" of else_line
+                if length of else_words equals 0:
+                    stop loop
+                if item 1 of else_words not_equals "otherwise":
+                    stop loop
+                set second to peek with else_words, 2
+                if second not_equals "if":
+                    set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
+                    set other_code to key "code" of other
+                    for each ins in other_code:
+                        add ins to code
+                    set i to key "next" of other
+                    stop loop
+                if else_line has key "origin":
+                    emit_arg with code, "loc", key "origin" of else_line
+                set r2 to parse_expr with else_words, 3
+                emit_node with code, key "node" of r2
+                set jf2_index to length of code + 1
+                emit_arg with code, "jf", 0
+                set other to compile_block with lines, i + 1, base_indent + 4, offset + length of code
+                set other_code to key "code" of other
+                for each ins in other_code:
+                    add ins to code
+                emit_arg with code, "jmp", 0
+                add length of code to exit_jumps
+                patch_arg with code, jf2_index, offset + length of code + 1
+                set i to key "next" of other
+            set done_at to offset + length of code + 1
+            for each branch_jump in exit_jumps:
+                patch_arg with code, branch_jump, done_at
             skip next
 
         if head equals "for":

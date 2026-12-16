@@ -22,6 +22,8 @@ Fixture 'frame_order.vibe' @('when game updates:','    say "frame"','after 0.025
 Fixture 'bad_timer.vibe' @('every 0 seconds:','    say "unexpected"')
 Fixture 'decimal_delta.vibe' @('when game updates with delta_time:','    say delta_time','    say delta_time * 60')
 Fixture 'decimal_math.vibe' @('say 0.5','say -1.25','say 1.25 + 2','say 3.5 - 1.25','say 2.5 * 2','say 1 / 2','say 1.0 / 2','say 1.25 less_than 1.5','say 1.0 equals 1','set total to 1','add 0.25 to total','say total')
+Fixture 'branch_chain.vibe' @('repeat with n from 1 to 4:','    if n equals 1:','        say "one"','    otherwise if n equals 2:','        say "two"','    otherwise if n equals 3:','        say "three"','    otherwise:','        say "default"','say "done"')
+Fixture 'branch_signature.vibe' @('set signature to 0','repeat with n from 1 to 4:','    set digit to 0','    if n equals 1:','        set digit to 1','    otherwise if n equals 2:','        set digit to 2','    otherwise if n equals 3:','        set digit to 3','    otherwise:','        set digit to 4','    set signature to signature * 10 + digit','say signature')
 Fixture 'hello.vibe' 'say "hello"'
 Fixture 'control.vibe' @('set total to 0','repeat 4 times:', '    add 3 to total','say total')
 Fixture 'hash_comments.vibe' @('say 42 # 999','say "literal # sign" # "ignored','say 17# 999','if true: # "not a string','    say 2')
@@ -175,6 +177,24 @@ try {
     $deltaRef = Run-Case $Reference @('run','decimal_delta.vibe','--ticks=1')
     $deltaNative = Run-Case $Native @('run','decimal_delta.vibe','--ticks=1')
     Result 'a tick passes a usable fractional frame delta' ($deltaRef.Exit -eq 0 -and $deltaNative.Exit -eq 0 -and $deltaRef.Text -ceq $deltaNative.Text -and $deltaNative.Text -like '0.016666666666666666*1') "Rust=$($deltaRef.Exit) ($($deltaRef.Text)); native=$($deltaNative.Exit) ($($deltaNative.Text))"
+    $chainRef = Run-Case $Reference @('run','branch_chain.vibe')
+    $chain = Run-Case $Native @('run','branch_chain.vibe')
+    $chainExpected = @('one','two','three','default','done') -join "`n"
+    Result 'all conditional branches match Rust' ($chainRef.Exit -eq 0 -and $chain.Exit -eq 0 -and ($chainRef.Text -replace '
+',"`n") -ceq $chainExpected -and ($chain.Text -replace '
+',"`n") -ceq $chainExpected) "Rust=$($chainRef.Text); native=$($chain.Text)"
+    $branchExe = Join-Path $stage 'branch chain.exe'
+    $chainBuild = Run-Case $Native @('build','branch_signature.vibe','--out',$branchExe)
+    $chainLaunch = $null
+    if ($chainBuild.Exit -eq 0 -and (Test-Path -LiteralPath $branchExe -PathType Leaf)) {
+        $chainLaunch = Run-Case $branchExe @()
+    }
+    Result 'standalone conditional chain runs one branch at a time' ($null -ne $chainLaunch -and $chainLaunch.Exit -eq 0 -and ($chainLaunch.Text -replace '
+',"`n") -ceq $chainExpected) "build=$($chainBuild.Exit): $($chainBuild.Text); app=$($chainLaunch.Text)"
+    $game = Join-Path $repo 'examples/game_demo.vibe'
+    $gameRef = Run-Case $Reference @('run',$game,'--ticks=60')
+    $gameNative = Run-Case $Native @('run',$game,'--ticks=60')
+    Result 'shipped game demo at 60 frames matches Rust output' ($gameRef.Exit -eq 0 -and $gameNative.Exit -eq 0 -and $gameRef.Text -ceq $gameNative.Text -and $gameNative.Text -like '*Current health is 75*') "Rust=$($gameRef.Exit): $($gameRef.Text); native=$($gameNative.Exit): $($gameNative.Text)"
     $badContainsRef = Run-Case $Reference @('run','invalid_contains.vibe')
     $badContainsNative = Run-Case $Native @('run','invalid_contains.vibe')
     Result 'invalid contains exits normally with an error' ($badContainsRef.Exit -gt 0 -and $badContainsNative.Exit -gt 0 -and $badContainsNative.Text -like '*contains requires*') "Rust=$($badContainsRef.Exit); native=$($badContainsNative.Exit) ($($badContainsNative.Text))"
