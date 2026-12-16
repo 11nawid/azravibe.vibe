@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Azravibe">
+  <rect width="256" height="256" rx="54" fill="#141414"/>
+  <rect x="1" y="1" width="254" height="254" rx="53" fill="none" stroke="#404040" stroke-width="2"/>
+  <path fill="#F5F5F5" d="M37 174 104 50a8 8 0 0 1 14 0l61 108-15 7-53-94-56 103H37Z"/>
+  <path fill="#F5F5F5" d="M86 149l20-37h15l-15 25h33l8 14h-48l-7 13H77l9-15Z"/>
+  <path fill="#F5F5F5" d="M78 167c19 17 43 22 69 14 25-8 43-28 50-55h22c-5 43-33 73-70 83-31 9-63 0-84-21l13-21Z"/>
+</svg>

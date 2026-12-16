@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="Azravibe logo" width="110" />
+<img src="docs/assets/logo.svg" alt="Azravibe logo" width="112" height="112" />
 
 # Azravibe <code>.vibe</code>
 
