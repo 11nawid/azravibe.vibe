@@ -35,6 +35,12 @@ jobs:
         run: |
           .\tools\verify_windows_native_preview.ps1 -Compiler target/azra_preview_verified.exe -Reference target/release/azra.exe
           .\install\package-native-preview.ps1 -Compiler target/azra_preview_verified.exe -OutputZip target/azravibe-windows-x64-native-preview.zip
+          Copy-Item -LiteralPath target/azra_preview_verified.exe -Destination target/azra_repack_test.exe
+          (Get-Item -LiteralPath target/azra_repack_test.exe).LastWriteTimeUtc = [DateTime]::UtcNow.AddDays(-5)
+          .\install\package-native-preview.ps1 -Compiler target/azra_repack_test.exe -OutputZip target/azravibe-repack-test.zip
+          if ((Get-FileHash target/azravibe-repack-test.zip).Hash -ne (Get-FileHash target/azravibe-windows-x64-native-preview.zip).Hash) {
+            throw 'Packaging identical compiler bytes produced different ZIPs.'
+          }
           Copy-Item -LiteralPath install/install-native-preview.ps1 -Destination target/
           Copy-Item -LiteralPath install/azra-vibe.vsix -Destination target/Azravibe.vsix
           Copy-Item -LiteralPath install/windows-preview-quick-start.md -Destination target/START-HERE.md

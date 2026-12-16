@@ -9,7 +9,17 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $tmp = Join-Path ([IO.Path]::GetDirectoryName($out)) ('.azra-'+[guid]::NewGuid()+'.zip')
 try {
     $zip = [IO.Compression.ZipFile]::Open($tmp,'Create')
-    try { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$source,'azra.exe') | Out-Null }
+    try {
+        $entry = $zip.CreateEntry('azra.exe',[IO.Compression.CompressionLevel]::Optimal)
+        # Keep the source file's timestamp and attributes out of the package digest.
+        $entry.LastWriteTime = [DateTimeOffset]::new(1980,1,1,0,0,0,[TimeSpan]::Zero)
+        $sourceStream = [IO.File]::OpenRead($source)
+        try {
+            $entryStream = $entry.Open()
+            try { $sourceStream.CopyTo($entryStream) }
+            finally { $entryStream.Dispose() }
+        } finally { $sourceStream.Dispose() }
+    }
     finally { $zip.Dispose() }
     (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash | Set-Content -LiteralPath "$tmp.sha256" -Encoding ASCII
     [IO.File]::Move($tmp,$out)
