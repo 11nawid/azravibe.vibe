@@ -37,5 +37,7 @@ For VS Code, choose **Extensions: Install from VSIX** and open the included
 `Azravibe.vsix`. Then run **Azravibe: Use Windows Preview** from the Command
 Palette. This selects the preview in VS Code only. If you installed it in a
 custom folder, set `azra.executable` to the full path printed by the installer.
-To switch back, reset that setting. The extension runs saved files and shows
-errors on save; the preview does not include a full language server.
+To switch back, reset that setting. The extension runs saved files and can
+show errors while typing in a trusted workspace with a compatible compiler.
+Older builds still show errors on save. The preview does not include a full
+language server.

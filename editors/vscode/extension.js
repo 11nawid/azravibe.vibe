@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const { execFile } = require('node:child_process');
-const { statSync } = require('node:fs');
+const { mkdtempSync, rmdirSync, statSync, unlinkSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { dirname, join, normalize, resolve } = require('node:path');
 
 let client;
@@ -10,61 +11,115 @@ function registerSavedFileDiagnostics(context, executable) {
   const collection = vscode.languages.createDiagnosticCollection('Azravibe');
   const pending = new Map();
   let disposed = false;
+  const snapshotSupport = new Map();
   const eligible = (doc) => doc && doc.uri.scheme === 'file' && doc.languageId === 'vibe';
   const cancel = (doc) => {
     const key = doc.uri.toString();
     const previous = pending.get(key);
     pending.delete(key);
+    if (previous && previous.timer) clearTimeout(previous.timer);
     if (previous && previous.process) previous.process.kill();
     collection.delete(doc.uri);
   };
   const check = (doc) => {
     if (!eligible(doc) || disposed) return;
     cancel(doc);
-    if (!vscode.workspace.isTrusted || doc.isDirty ||
-        !vscode.workspace.getConfiguration('azra', doc.uri).get('diagnosticsOnSave', true)) return;
+    const settings = vscode.workspace.getConfiguration('azra', doc.uri);
+    const dirty = doc.isDirty;
+    if (!vscode.workspace.isTrusted || !settings.get(
+        dirty ? 'diagnosticsWhileTyping' : 'diagnosticsOnSave', true)) return;
     const key = doc.uri.toString();
     const version = doc.version;
     const request = {};
     pending.set(key, request);
     const file = doc.fileName;
-    request.process = execFile(executable(), ['check', file], {
-      cwd: dirname(file), timeout: 10000, windowsHide: true, maxBuffer: 256 * 1024,
-    }, (error, stdout, stderr) => {
-      if (disposed || pending.get(key) !== request) return;
-      pending.delete(key);
-      if (doc.isClosed || doc.isDirty || doc.version !== version || !error ||
-          typeof error.code !== 'number' || error.killed) return;
-      const pathKey = (path) => {
-        const full = normalize(resolve(dirname(file), path));
-        return process.platform === 'win32' ? full.toLowerCase() : full;
+    const command = executable();
+    const current = () => !disposed && !doc.isClosed && doc.version === version &&
+      pending.get(key) === request && vscode.workspace.isTrusted;
+    const launch = () => {
+      if (!current()) return;
+      let folder, snapshot;
+      const cleanup = () => {
+        if (snapshot) { try { unlinkSync(snapshot); } catch {} }
+        if (folder) { try { rmdirSync(folder); } catch {} }
       };
-      const diagnostics = [];
-      for (const row of (stdout + '\n' + stderr).split(/\r?\n/)) {
-        const match = /^(.+?):(\d+): error:\s+(.+)$/.exec(row);
-        if (!match) continue;
-        const [, source, line, message] = match;
-        const current = pathKey(source) === pathKey(file);
-        const index = current ? Number(line) - 1 : 0;
-        if (index < 0 || index >= doc.lineCount) continue;
-        const issue = new vscode.Diagnostic(doc.lineAt(index).range,
-          current ? message : source + ':' + line + ': ' + message,
-          vscode.DiagnosticSeverity.Error);
-        issue.source = 'Azravibe';
-        diagnostics.push(issue);
+      const args = ['check', file];
+      if (dirty) {
+        const source = doc.getText();
+        if (Buffer.byteLength(source, 'utf8') > 1024 * 1024) { pending.delete(key); return; }
+        try {
+          folder = mkdtempSync(join(tmpdir(), 'azravibe-editor-'));
+          snapshot = join(folder, 'buffer.vibe');
+          writeFileSync(snapshot, source, 'utf8');
+        } catch {
+          cleanup();
+          pending.delete(key);
+          return;
+        }
+        args.splice(1, 0, '--source');
+        args.push(snapshot);
       }
-      collection.set(doc.uri, diagnostics);
-    });
+      request.process = execFile(command, args, {
+        cwd: dirname(file), timeout: 10000, windowsHide: true, maxBuffer: 256 * 1024,
+      }, (error, stdout, stderr) => {
+        cleanup();
+        if (!current()) return;
+        pending.delete(key);
+        if (!error ||
+            typeof error.code !== 'number' || error.killed) return;
+        const pathKey = (path) => {
+          const full = normalize(resolve(dirname(file), path));
+          return process.platform === 'win32' ? full.toLowerCase() : full;
+        };
+        const diagnostics = [];
+        for (const row of (stdout + '\n' + stderr).split(/\r?\n/)) {
+          const match = /^(.+?):(\d+): error:\s+(.+)$/.exec(row);
+          if (!match) continue;
+          const [, source, line, message] = match;
+          const current = pathKey(source) === pathKey(file);
+          const index = current ? Number(line) - 1 : 0;
+          if (index < 0 || index >= doc.lineCount) continue;
+          const issue = new vscode.Diagnostic(doc.lineAt(index).range,
+            current ? message : source + ':' + line + ': ' + message,
+            vscode.DiagnosticSeverity.Error);
+          issue.source = 'Azravibe';
+          diagnostics.push(issue);
+        }
+        collection.set(doc.uri, diagnostics);
+      });
+    };
+    if (!dirty) { launch(); return; }
+    request.timer = setTimeout(() => {
+      if (!current()) return;
+      let support = snapshotSupport.get(command);
+      if (!support) {
+        support = new Promise((done) => execFile(command, ['--help'], {
+          timeout: 5000, windowsHide: true, maxBuffer: 64 * 1024,
+        }, (error, stdout) => done(!error && /azra check --source FILE SNAPSHOT/.test(stdout))));
+        snapshotSupport.set(command, support);
+      }
+      support.then((supported) => {
+        if (!current()) return;
+        if (supported) launch();
+        else pending.delete(key);
+      });
+    }, 400);
   };
 
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(check),
     vscode.window.onDidChangeActiveTextEditor((editor) => check(editor && editor.document)),
-    vscode.workspace.onDidChangeTextDocument(({ document }) => { if (eligible(document)) cancel(document); }),
+    vscode.workspace.onDidChangeTextDocument(({ document }) => {
+      if (eligible(document) && document.isDirty) check(document);
+    }),
     vscode.workspace.onDidCloseTextDocument((document) => { if (eligible(document)) cancel(document); }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration('azra')) {
-        for (const request of pending.values()) if (request.process) request.process.kill();
+        snapshotSupport.clear();
+        for (const request of pending.values()) {
+          if (request.timer) clearTimeout(request.timer);
+          if (request.process) request.process.kill();
+        }
         pending.clear();
         collection.clear();
         check(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document);
@@ -72,7 +127,10 @@ function registerSavedFileDiagnostics(context, executable) {
     }),
     { dispose() {
       disposed = true;
-      for (const request of pending.values()) if (request.process) request.process.kill();
+      for (const request of pending.values()) {
+        if (request.timer) clearTimeout(request.timer);
+        if (request.process) request.process.kill();
+      }
       pending.clear();
       collection.dispose();
     } }

@@ -25,10 +25,12 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   let selected = compiler;
   let warnings = 0;
   let notices = 0;
+  let buffer = '';
+  let liveChecks = 0;
   const preview = join(folder, 'AzravibePreview', 'bin', 'azra.exe');
   const doc = {
     uri: { scheme: 'file', toString: () => file }, fileName: file, languageId: 'vibe',
-    lineCount: 2, version: 1, isDirty: false, lineAt: (line) => ({ range: { line } }),
+    lineCount: 2, version: 1, isDirty: false, getText: () => buffer, lineAt: (line) => ({ range: { line } }),
   };
   const vscode = {
     workspace: {
@@ -78,7 +80,7 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   };
   const mockedRequire = (id) => {
     if (id === 'vscode') return vscode;
-    if (id === 'node:fs') return { statSync: (path) => {
+    if (id === 'node:fs') return { ...require('node:fs'), statSync: (path) => {
       assert.equal(path, preview);
       return previewInstalled ? { isFile: () => true } : undefined;
     } };
@@ -87,7 +89,13 @@ async function check(clientPresent, supportsLsp, trusted = true) {
         assert.equal(executable, compiler);
         if (args[0] === 'check') {
           checks++;
-          assert.equal(args[1], file);
+          if (args[1] === '--source') {
+            liveChecks++;
+            assert.equal(args[2], file);
+            assert.equal(readFileSync(args[3], 'utf8'), buffer);
+          } else {
+            assert.equal(args[1], file);
+          }
           const result = spawnSync(compiler, args, { encoding: 'utf8' });
           assert.equal(result.error, undefined);
           done(result.status ? { code: result.status } : null, result.stdout, result.stderr);
@@ -110,6 +118,7 @@ async function check(clientPresent, supportsLsp, trusted = true) {
   };
   const module = { exports: {} };
   vm.runInNewContext(source, { require: mockedRequire, module,
+    Buffer, setTimeout, clearTimeout,
     process: { platform: 'win32', env: { LOCALAPPDATA: folder } } });
   module.exports.activate(context);
   if (!trusted) {
@@ -143,6 +152,22 @@ async function check(clientPresent, supportsLsp, trusted = true) {
     save(doc);
     assert.equal(checks, 3);
     assert.equal(diagnostics.length, 0);
+    if (execFileSync(compiler, ['--help'], { encoding: 'utf8' }).includes('check --source FILE SNAPSHOT')) {
+      doc.isDirty = true;
+      doc.version++;
+      buffer = 'say 42\nset x to\n';
+      change({ document: doc });
+      await new Promise((done) => setTimeout(done, 550));
+      assert.equal(liveChecks, 1);
+      assert.equal(diagnostics[0].range.line, 1);
+      assert.equal(readFileSync(file, 'utf8'), 'say 42\n');
+      doc.version++;
+      buffer = 'say 42\n';
+      change({ document: doc });
+      await new Promise((done) => setTimeout(done, 550));
+      assert.equal(liveChecks, 2);
+      assert.equal(diagnostics.length, 0);
+    }
   } else {
     assert.equal(checks, 0, 'The language server owns diagnostics when available');
   }

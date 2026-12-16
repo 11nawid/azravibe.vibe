@@ -16,6 +16,7 @@ define print_help:
     say "  azra build FILE [--name NAME] [--out PATH] [--runtime]  build a native Windows executable"
     say "  azra run FILE [--vm] [--trigger EVENT] [--ticks N]  compile and execute a .vibe program"
     say "  azra check FILE               check a .vibe program"
+    say "  azra check --source FILE SNAPSHOT  check an editor buffer without overwriting FILE"
     say "  azra repl                     open the interactive prompt"
     say "  azra eval SOURCE              execute quoted Azravibe source"
     say "  azra fmt [--check] FILE       format whitespace without changing block structure"
@@ -322,11 +323,19 @@ define main with argv:
         set ignored_result to execute with eval_code
         give back 0
     if command equals "check":
-        if count not_equals 2:
-            error "usage: azra check FILE"
-        set path to item 2 of argv
-        cli_check with path
-        give back 0
+        if count equals 2:
+            set path to item 2 of argv
+            cli_check with path
+            give back 0
+        if count equals 4:
+            if item 2 of argv equals "--source":
+                set path to item 3 of argv
+                set snapshot to item 4 of argv
+                set source to cli_read_source with snapshot
+                set code to compile_source_file with source, path
+                say "ok:", path, length of code, "instructions"
+                give back 0
+        error "usage: azra check FILE or azra check --source FILE SNAPSHOT"
     if command equals "run":
         set path to ""
         set triggers to empty list

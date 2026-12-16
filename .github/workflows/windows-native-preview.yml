@@ -121,6 +121,7 @@ jobs:
           if ((Get-FileHash preview/Azravibe.vsix).Hash -ne (Get-FileHash install/azra-vibe.vsix).Hash) {
             throw 'The preview contains the wrong VS Code extension.'
           }
+          .\tools\test_windows_editor_snapshot.ps1 -Compiler $editorCompiler
           node .\tools\test_vscode_extension.cjs $editorCompiler
           if ($LASTEXITCODE -ne 0) { throw 'VS Code smoke test failed.' }
       - uses: actions/upload-artifact@v4
