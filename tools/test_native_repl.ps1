@@ -40,6 +40,10 @@ function Run-Transcript([string]$InputText,[switch]$WaitForPrompt,[switch]$NoCom
                 $prefix += $char[0]
             }
             if (-not $prefix.EndsWith('azra> ')) { throw "Missing first prompt: $prefix" }
+            $p.Refresh()
+            if ($p.PrivateMemorySize64 -gt 256MB) {
+                throw "The idle REPL committed $([math]::Round($p.PrivateMemorySize64 / 1MB)) MiB before any input."
+            }
         }
         $p.StandardInput.Write($InputText)
         $p.StandardInput.Close()

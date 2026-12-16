@@ -1,12 +1,26 @@
 note: vm_host.vibe - host helpers for the Azra-written native VM.
 note: Uses only kernel32 calls and the host_byte/host_poke stubs.
 
-set heap_limit to 1073741824
+set heap_limit to HEAP_STATIC_LIMIT
+set heap_committed to HEAP_STATIC_LIMIT
 
 define host_heap_check with n:
     if n greater_than heap_limit - heap_ptr:
         set ignored_result to host_say with "Azravibe VM heap exhausted"
         set ignored_result to host_exit with 1
+    set needed to heap_ptr + n
+    if needed greater_than heap_committed:
+        note: Commit whole 1 MiB regions to amortize Windows allocation calls.
+        set padded to needed + 1048575
+        set blocks to padded / 1048576
+        set next_limit to blocks * 1048576
+        set commit_at to HEAP_VA + heap_committed
+        set commit_size to next_limit - heap_committed
+        set committed_at to VirtualAlloc with commit_at, commit_size, 4096, 4
+        if committed_at not_equals commit_at:
+            set ignored_result to host_say with "Azravibe VM could not commit more heap memory"
+            set ignored_result to host_exit with 1
+        set heap_committed to next_limit
 
 define host_new with n:
     note: reuse freed blocks first (list node: [next][size]); search the

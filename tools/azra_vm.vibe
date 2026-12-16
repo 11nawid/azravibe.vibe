@@ -977,12 +977,12 @@ define vm_boot:
     set FRAME_BASE to IMG_BASE + FRAME_RVA
     set ARG_BASE to IMG_BASE + ARG_RVA
     set HEAP_VA to IMG_BASE + HEAP_RVA
-    note: reserve a large external heap; bump-allocated cells from long
-    note: compilations outgrow the in-section heap region.
-    set va to VirtualAlloc with 0, 8589934592, 12288, 4
+    note: Reserve addresses for long builds, but commit pages only as needed.
+    set va to VirtualAlloc with 0, 8589934592, 8192, 4
     if va greater_than 0:
         set HEAP_VA to va
         set heap_limit to 8589934592
+        set heap_committed to 0
     set SCRATCH to IMG_BASE + SCRATCH_RVA
     set STR_POOL_VA to IMG_BASE + STR_POOL_RVA
     set PARAM_POOL_VA to IMG_BASE + PARAM_POOL_RVA

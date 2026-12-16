@@ -1,5 +1,6 @@
 set BK_SCRATCH to 2031616
 set BK_HEAP_START to 2097152
+set BK_HEAP_FALLBACK to 16777216
 set BK_ARG_BASE to 1769472
 set BK_FRAME_BASE to 1703936
 set BK_FUNC_BASE to 1638400
@@ -76,6 +77,7 @@ define make_vm_prefix with code_rva, str_rva, param_rva, id_rva, clen, arena_shi
     set p to p + "set ARG_RVA to " + arg_rva + "\n"
     set heap_rva to id_rva + BK_HEAP_START + arena_shift
     set p to p + "set HEAP_RVA to " + heap_rva + "\n"
+    set p to p + "set HEAP_STATIC_LIMIT to " + BK_HEAP_FALLBACK + "\n"
     set scratch_rva to id_rva + BK_SCRATCH + arena_shift
     set p to p + "set SCRATCH_RVA to " + scratch_rva + "\n"
     set p to p + "set STR_POOL_RVA to " + str_rva + "\n"
@@ -548,7 +550,7 @@ define native_rebuild_driver:
     pad_to with idata, idata_pad
     set idata_raw to length of idata
     note: Reserve the whole fallback heap even when the arenas move upward.
-    set idata_vsize to BK_HEAP_START + arena_shift + 1073741824
+    set idata_vsize to BK_HEAP_START + arena_shift + BK_HEAP_FALLBACK
     set img_size to idata_rva + idata_vsize
     set img_tmp to img_size + 4095
     set img_size to img_tmp / 4096 * 4096
