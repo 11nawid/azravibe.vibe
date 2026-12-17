@@ -2,7 +2,7 @@
   "name": "azra-vibe",
   "displayName": "Azravibe (.vibe) Language Support",
   "description": "Syntax highlighting and language-server support for the Azravibe programming language.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "azravibe",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
@@ -52,6 +52,12 @@
     "configuration": {
       "title": "Azravibe",
       "properties": {
+        "azra.nativeLanguageServer": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "description": "Opt in to the experimental self-hosted Windows editor server for live diagnostics and formatting. Reload VS Code after changing this setting or the compiler path."
+        },
         "azra.diagnosticsWhileTyping": {
           "type": "boolean",
           "default": true,

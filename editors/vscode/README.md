@@ -2,16 +2,22 @@
 
 The packaged extension adds syntax highlighting for `.vibe` files and the
 **Azravibe: Run Current File** command. Both work with the self-hosted Windows
-compiler. If it isn't on PATH, set `azra.executable` to the executable's full
-path in VS Code settings. The command uses the saved file on disk.
+compiler. If the compiler isn't on PATH, set `azra.executable` to its full
+path in VS Code settings. Run uses the saved file on disk.
 
-In trusted workspaces, the extension also checks the active saved file and
-refreshes its errors when you save. It does not check unsaved edits. To turn
-this off, disable `azra.diagnosticsOnSave` in VS Code settings.
+In trusted workspaces, the extension checks saved files by default and can
+check unsaved edits with compilers that support editor snapshots. Use
+`azra.diagnosticsOnSave` and `azra.diagnosticsWhileTyping` to control these checks.
 
-To install the package, choose **Extensions: Install from VSIX** in VS Code
-and select `install/azra-vibe.vsix` from this repository.
+## Try the native editor server on Windows
 
-Language server features are optional. They currently require both the
-`vscode-languageclient` dependency and a compiler that advertises `lsp`.
-The standalone VSIX does not include that dependency.
+Install the VSIX with **Extensions: Install from VSIX**. Set
+`azra.executable` to a self-hosted Windows build that lists experimental
+`azra lsp` with syntax checks in its help. Enable **Azravibe: Native
+Language Server** (`azra.nativeLanguageServer`) and reload the window.
+
+This opt-in uses one local server for syntax diagnostics, links to errors in
+local imports, and **Format Document**. It works offline without extra npm
+dependencies. It is off by default; if the server fails to start or exits,
+the extension uses its existing compiler checks instead. Reload after
+changing the compiler path or opting in or out.
