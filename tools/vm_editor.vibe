@@ -145,4 +145,17 @@ define vm_editor_call with n:
             give back vm_num with 0
         set units to MultiByteToWideChar with 65001, 0, payload, raw_size, 0, 0
         give back vm_num with units
+    if op equals 8:
+        set uri to editor_arg with 1
+        give back editor_uri_path with uri
+    if op equals 9:
+        set path to editor_arg with 1
+        give back editor_path_uri with path
+    if op equals 10:
+        set path to editor_arg with 1
+        give back editor_read_source with path
+    if op equals 11:
+        set path to editor_arg with 1
+        set root to editor_arg with 2
+        give back editor_inside_path with path, root
     give back vm_null with

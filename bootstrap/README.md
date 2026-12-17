@@ -312,8 +312,11 @@ empty string for a blank line, and returns `null` at end of input.
 
 The Windows self-hosted compiler exposes `azra lsp` over stdio for testing.
 It formats unsaved buffers and reports the first syntax issue as you type.
-It does not yet resolve imported modules for diagnostics or offer completions,
-hover, or jump to definition. The bundled VS Code extension still uses its
+For local file imports inside the workspace it links a nested syntax error
+to its source line and prefers unsaved buffers over disk. Scans are bounded;
+network paths, junctions, and external package resolution are not supported.
+Completions, hover, and jump to definition are not yet available.
+The bundled VS Code extension still uses its
 existing compiler-based diagnostics.
 
 Run the protocol smoke test with Node.js:

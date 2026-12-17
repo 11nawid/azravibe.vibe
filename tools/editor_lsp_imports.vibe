@@ -1,0 +1,98 @@
+note: Source validation for local imports without running any project code.
+define lsp_path with uri:
+    if uri equals null:
+        give back ""
+    set raw to __azra_win_editor with 8, uri
+    if raw equals null:
+        give back ""
+    set chars to split raw by ""
+    if length of chars less_than 3:
+        give back ""
+    if item 2 of chars not_equals ":" or item 3 of chars not_equals "/":
+        give back ""
+    set drive to lowercase of item 1 of chars
+    if "abcdefghijklmnopqrstuvwxyz" contains drive:
+        give back normalize_path with raw
+    give back ""
+
+define lsp_inside with path, root:
+    if root equals "":
+        give back false
+    give back __azra_win_editor with 11, path, root
+
+define lsp_import_mark with issue, path, cause:
+    set key "path" of issue to path
+    if cause not_equals null:
+        set related to key "related" of cause
+        if related equals null:
+            set related to cause
+        set key "related" of issue to related
+    give back issue
+
+define lsp_check_imports with source, path, scope, opened, state, depth:
+    if depth greater_than 12:
+        give back null
+    set remaining to key "remaining" of state
+    if remaining less_than 1:
+        give back null
+    set key "remaining" of state to remaining - 1
+    set folded to path
+    set seen to key "seen" of state
+    if seen has key folded:
+        give back null
+    set key folded of seen to true
+    set base to dir_of with path
+    set number to 0
+    set normalized to replace "\r\n" with "\n" in source
+    set rows to split normalized by "\n"
+    for each raw in rows:
+        add 1 to number
+        if raw starts with "use ":
+            set parts to split raw by "\""
+            set spec to item 2 of parts
+            set spec to replace "\\" with "/" in spec
+            set ext to last item of split spec by "."
+            set explicit to ext equals "vibe"
+            if spec starts with "./":
+                set explicit to true
+            if spec starts with "../":
+                set explicit to true
+            set mod_path to spec
+            if ext not_equals "vibe":
+                set mod_path to mod_path + ".vibe"
+            if mod_path starts with "std/":
+                set built_in to native_std_source with mod_path
+                if built_in not_equals "":
+                    skip next
+            set child_path to module_file with base, mod_path
+            if child_path contains ":":
+                set path_parts to split child_path by ":"
+                if length of path_parts not_equals 2:
+                    skip next
+            set inside to lsp_inside with child_path, scope
+            if inside equals false:
+                skip next
+            set budget to key "remaining" of state
+            if budget less_than 1:
+                stop loop
+            set key "remaining" of state to budget - 1
+            if seen has key child_path:
+                skip next
+            set child_source to key child_path of opened
+            if child_source equals null:
+                set child_source to __azra_win_editor with 10, child_path
+            if child_source equals null:
+                if explicit equals true:
+                    set issue to source_issue with number, raw, "module not found or unreadable: " + mod_path
+                    give back lsp_import_mark with issue, path, null
+                skip next
+            set child_issue to scan_source_issue with child_source
+            if child_issue not_equals null:
+                set marked to lsp_import_mark with child_issue, child_path, null
+                set issue to source_issue with number, raw, "syntax error in imported module: " + mod_path
+                give back lsp_import_mark with issue, path, marked
+            set nested to lsp_check_imports with child_source, child_path, scope, opened, state, depth + 1
+            if nested not_equals null:
+                set issue to source_issue with number, raw, "error in imported module: " + mod_path
+                give back lsp_import_mark with issue, path, nested
+    give back null

@@ -42,28 +42,58 @@ define lsp_edits with source:
     add edit to edits
     give back edits
 
-define lsp_publish with uri, version, source:
+define lsp_issue_range with issue:
+    set number to key "line" of issue
+    set raw to key "text" of issue
+    set raw_units to __azra_win_editor with 7, raw
+    set start_pos to empty map
+    set end_pos to empty map
+    set key "line" of start_pos to number - 1
+    set key "character" of start_pos to 0
+    set key "line" of end_pos to number - 1
+    set key "character" of end_pos to raw_units
+    set span to empty map
+    set key "start" of span to start_pos
+    set key "end" of span to end_pos
+    give back span
+
+define lsp_publish with uri, version, source, opened, workspace_root:
     set issues to empty list
     if source not_equals null:
         set issue to scan_source_issue with source
+        if issue equals null:
+            set path to lsp_path with uri
+            if path not_equals "":
+                set scope to workspace_root
+                if scope equals "":
+                    set scope to dir_of with path
+                set inside to lsp_inside with path, scope
+                if inside equals true:
+                    set state to empty map
+                    set key "seen" of state to empty map
+                    set key "remaining" of state to 48
+                    set issue to lsp_check_imports with source, path, scope, opened, state, 0
         if issue not_equals null:
-            set number to key "line" of issue
-            set raw to key "text" of issue
-            set raw_units to __azra_win_editor with 7, raw
-            set start_pos to empty map
-            set end_pos to empty map
-            set key "line" of start_pos to number - 1
-            set key "character" of start_pos to 0
-            set key "line" of end_pos to number - 1
-            set key "character" of end_pos to raw_units
-            set span to empty map
-            set key "start" of span to start_pos
-            set key "end" of span to end_pos
+            set span to lsp_issue_range with issue
             set diagnostic to empty map
             set key "range" of diagnostic to span
             set key "severity" of diagnostic to 1
             set key "source" of diagnostic to "Azravibe"
             set key "message" of diagnostic to key "reason" of issue
+            set related to key "related" of issue
+            if related not_equals null:
+                set related_path to key "path" of related
+                set related_uri to __azra_win_editor with 9, related_path
+                set related_span to lsp_issue_range with related
+                set location to empty map
+                set key "uri" of location to related_uri
+                set key "range" of location to related_span
+                set info to empty map
+                set key "location" of info to location
+                set key "message" of info to key "reason" of related
+                set details to empty list
+                add info to details
+                set key "relatedInformation" of diagnostic to details
             add diagnostic to issues
     set params to empty map
     set key "uri" of params to uri
@@ -80,6 +110,8 @@ define cli_lsp with argv:
         error "usage: azra lsp"
     set originals to empty map
     set versions to empty map
+    set opened_paths to empty map
+    set workspace_root to ""
     set started to false
     set stopped to false
     while 1 equals 1:
@@ -102,6 +134,7 @@ define cli_lsp with argv:
             if started equals true:
                 lsp_error with id, -32600, "Already initialized"
                 skip next
+            set workspace_root to lsp_path with key "rootUri" of params
             set capabilities to empty map
             set key "textDocumentSync" of capabilities to 1
             set key "documentFormattingProvider" of capabilities to true
@@ -134,7 +167,10 @@ define cli_lsp with argv:
                 set version to key "version" of document
                 set key uri of originals to source
                 set key uri of versions to version
-                lsp_publish with uri, version, source
+                set local_path to lsp_path with uri
+                if local_path not_equals "":
+                    set key local_path of opened_paths to source
+                lsp_publish with uri, version, source, opened_paths, workspace_root
             if method equals "textDocument/didChange":
                 set changes to key "contentChanges" of params
                 if length of changes greater_than 0:
@@ -146,11 +182,17 @@ define cli_lsp with argv:
                     set source to key "text" of change
                     set key uri of originals to source
                     set key uri of versions to version
-                    lsp_publish with uri, version, source
+                    set local_path to lsp_path with uri
+                    if local_path not_equals "":
+                        set key local_path of opened_paths to source
+                    lsp_publish with uri, version, source, opened_paths, workspace_root
             if method equals "textDocument/didClose":
                 remove key uri from originals
                 remove key uri from versions
-                lsp_publish with uri, null, null
+                set local_path to lsp_path with uri
+                if local_path not_equals "":
+                    remove key local_path from opened_paths
+                lsp_publish with uri, null, null, opened_paths, workspace_root
             if method equals "textDocument/formatting" and id not_equals null:
                 set original to key uri of originals
                 if original equals null:

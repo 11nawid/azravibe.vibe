@@ -134,7 +134,7 @@ define emit_patch_stub with buf, hbase, fn_rva, slot_rva:
 define native_rebuild_driver:
     note: bootstrap_cli.vibe - shared Azravibe native compiler build driver.
 
-    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/local_packages.vibe", "bootstrap/registry_packages.vibe", "bootstrap/source_diagnostics.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/vm_gui.vibe", "tools/vm_web.vibe", "tools/vm_editor_stdio.vibe", "tools/vm_editor.vibe", "tools/vm_path.vibe", "tools/azra_vm.vibe"
+    set VM_MODULES to "bootstrap/core.vibe", "bootstrap/parser.vibe", "bootstrap/emit.vibe", "bootstrap/compile_block.vibe", "bootstrap/compiler.vibe", "bootstrap/vm.vibe", "bootstrap/pe.vibe", "bootstrap/pe_imports.vibe", "bootstrap/fold_strings.vibe", "bootstrap/native_print.vibe", "bootstrap/native_win64.vibe", "bootstrap/native_gui_rt.vibe", "bootstrap/native_gui_gdi.vibe", "bootstrap/native_gui_ops.vibe", "bootstrap/native_emit.vibe", "bootstrap/codegen.vibe", "bootstrap/local_packages.vibe", "bootstrap/registry_packages.vibe", "bootstrap/source_diagnostics.vibe", "bootstrap/loader.vibe", "tools/vm_host.vibe", "tools/vm_core.vibe", "tools/vm_builtins.vibe", "tools/vm_json.vibe", "tools/vm_gui.vibe", "tools/vm_web.vibe", "tools/vm_editor_stdio.vibe", "tools/vm_editor_files.vibe", "tools/vm_editor.vibe", "tools/vm_path.vibe", "tools/azra_vm.vibe"
 
     set op_map to empty map
     set key "push" of op_map to 1
@@ -242,6 +242,7 @@ define native_rebuild_driver:
     set cli_source to embed_native_std with cli_source, "template", "__AZRA_EMBED_TEMPLATE__"
     set cli_source to embed_native_std with cli_source, "i18n", "__AZRA_EMBED_I18N__"
     set cli_source to embed_native_std with cli_source, "priority", "__AZRA_EMBED_PRIORITY__"
+    set cli_source to cli_source + source_without_uses with "tools/editor_lsp_imports.vibe"
     set cli_source to cli_source + source_without_uses with "tools/editor_lsp.vibe"
     set cli_source to cli_source + source_without_uses with "tools/azra_cli.vibe"
     say "Compiling Azravibe CLI sources"
@@ -354,7 +355,7 @@ define native_rebuild_driver:
     set specs to empty list
     set sp to empty map
     set key "name" of sp to "kernel32.dll"
-    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineW", "WideCharToMultiByte", "MultiByteToWideChar", "LocalFree", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc", "GetFileAttributesA", "FindFirstFileA", "FindNextFileA", "FindClose", "GetLastError", "GetModuleFileNameA", "GetEnvironmentVariableA", "CreateDirectoryA", "CopyFileA", "MoveFileA", "GetCurrentProcessId", "SetFilePointer", "MoveFileExA", "DeleteFileA", "GetModuleHandleA", "Sleep", "GetEnvironmentVariableW", "GetFileAttributesW", "CreateDirectoryW", "CreateFileW", "MoveFileExW", "DeleteFileW", "GetModuleFileNameW", "CopyFileW"
+    set kf to "GetStdHandle", "WriteFile", "ExitProcess", "CreateFileA", "ReadFile", "CloseHandle", "GetFileSize", "GetCommandLineW", "WideCharToMultiByte", "MultiByteToWideChar", "LocalFree", "CreateProcessA", "WaitForSingleObject", "GetExitCodeProcess", "GetTickCount64", "VirtualAlloc", "GetFileAttributesA", "FindFirstFileA", "FindNextFileA", "FindClose", "GetLastError", "GetModuleFileNameA", "GetEnvironmentVariableA", "CreateDirectoryA", "CopyFileA", "MoveFileA", "GetCurrentProcessId", "SetFilePointer", "MoveFileExA", "DeleteFileA", "GetModuleHandleA", "Sleep", "GetEnvironmentVariableW", "GetFileAttributesW", "GetDriveTypeW", "CreateDirectoryW", "CreateFileW", "MoveFileExW", "DeleteFileW", "GetModuleFileNameW", "CopyFileW"
     set key "funcs" of sp to kf
     add sp to specs
     set sp to empty map

@@ -14,6 +14,7 @@ use "http_request.vibe"
 use "http_serve.vibe"
 use "setup_editor.vibe"
 use "setup_path.vibe"
+use "editor_lsp_imports.vibe"
 use "editor_lsp.vibe"
 
 define print_help:
