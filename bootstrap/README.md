@@ -311,9 +311,9 @@ empty string for a blank line, and returns `null` at end of input.
 ### Experimental native editor server
 
 The Windows self-hosted compiler exposes `azra lsp` over stdio for testing.
-It supports full-document synchronization and formatting of unsaved buffers.
-It does not yet offer language-server diagnostics, completions, hover, or
-jump to definition. The bundled VS Code extension continues to use its
+It formats unsaved buffers and reports the first syntax issue as you type.
+It does not yet resolve imported modules for diagnostics or offer completions,
+hover, or jump to definition. The bundled VS Code extension still uses its
 existing compiler-based diagnostics.
 
 Run the protocol smoke test with Node.js:

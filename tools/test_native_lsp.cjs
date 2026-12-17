@@ -23,6 +23,18 @@ const requests = Buffer.concat([
     textDocument: { uri, version: 2 }, contentChanges: [{ text: 'say "changed"\n' }],
   } }),
   frame({ id: 3, method: 'textDocument/formatting', params: formatParams }),
+  frame({ method: 'textDocument/didChange', params: {
+    textDocument: { uri, version: 3 }, contentChanges: [{ text: 'note: test\r\nsay "café 🌸' }],
+  } }),
+  frame({ method: 'textDocument/didChange', params: {
+    textDocument: { uri, version: 2 }, contentChanges: [{ text: 'say "stale"' }],
+  } }),
+  frame({ method: 'textDocument/didChange', params: {
+    textDocument: { uri, version: 4 }, contentChanges: [{ text: 'say "fixed"\r\n' }],
+  } }),
+  frame({ method: 'textDocument/didChange', params: {
+    textDocument: { uri, version: 5 }, contentChanges: [{ text: 'if 1 equals 1:\n' }],
+  } }),
   frame({ method: 'textDocument/didClose', params: { textDocument: { uri } } }),
   frame({ id: 4, method: 'textDocument/formatting', params: formatParams }),
   frame({ id: 5, method: 'not/a/method' }),
@@ -51,7 +63,7 @@ async function exchange() {
   } finally {
     clearTimeout(timer);
   }
-  const messages = [];
+  const messages = [], diagnostics = [];
   let bytes = Buffer.concat(output);
   while (bytes.length > 0) {
     const boundary = bytes.indexOf('\r\n\r\n');
@@ -61,7 +73,10 @@ async function exchange() {
     const start = boundary + 4;
     const end = start + Number(header[1]);
     assert.ok(end <= bytes.length, 'truncated UTF-8 body');
-    messages.push(JSON.parse(bytes.subarray(start, end).toString('utf8')));
+    const message = JSON.parse(bytes.subarray(start, end).toString('utf8'));
+    assert.equal(message.jsonrpc, '2.0');
+    if (message.method === 'textDocument/publishDiagnostics') diagnostics.push(message.params);
+    else messages.push(message);
     bytes = bytes.subarray(end);
   }
   assert.deepEqual(messages.map(m => m.id), [0, 1, '🌸', 3, 4, 5, 6], JSON.stringify(messages));
@@ -76,6 +91,15 @@ async function exchange() {
   assert.equal(messages[4].error.code, -32602);
   assert.equal(messages[5].error.code, -32601);
   assert.equal(messages[6].result, null);
+  assert.deepEqual(diagnostics.map(d => d.version), [1, 2, 3, 4, 5, undefined], JSON.stringify(diagnostics));
+  assert.ok(diagnostics.every(d => d.uri === uri));
+  for (const index of [0, 1, 3, 5]) assert.deepEqual(diagnostics[index].diagnostics, []);
+  assert.deepEqual(diagnostics[2].diagnostics, [{
+    range: { start: { line: 1, character: 0 }, end: { line: 1, character: 'say "café 🌸'.length } },
+    source: 'Azravibe', severity: 1, message: 'unterminated string',
+  }]);
+  assert.equal(diagnostics[4].diagnostics[0].range.start.line, 0);
+  assert.match(diagnostics[4].diagnostics[0].message, /expected an indented block/);
 
   const premature = spawnSync(compiler, ['lsp'], { input: frame({ method: 'exit' }), timeout: 5000, windowsHide: true });
   assert.equal(premature.status, 1);
@@ -90,6 +114,6 @@ async function exchange() {
   });
   assert.equal(tooLarge.status, 0);
   assert.equal(tooLarge.stdout.length, 0);
-  console.log('Native LSP: framing, lifecycle, in-memory edits, UTF-8 and UTF-16 positions passed.');
+  console.log('Native LSP: framing, lifecycle, in-memory edits, UTF-8, UTF-16 positions, and versioned syntax diagnostics passed.');
 }
 exchange().catch(error => { console.error(error); process.exitCode = 1; });

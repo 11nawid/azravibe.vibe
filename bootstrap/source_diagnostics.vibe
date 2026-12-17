@@ -43,7 +43,14 @@ define source_scan_line with raw:
     set key "open_quote" of result to in_quote
     give back result
 
-define validate_source_file with source, path:
+define source_issue with number, source_line, reason:
+    set issue to empty map
+    set key "line" of issue to number
+    set key "text" of issue to source_line
+    set key "reason" of issue to reason
+    give back issue
+
+define scan_source_issue with source:
     set normalized to replace "\r\n" with "\n" in source
     set lines to split normalized by "\n"
     set number to 0
@@ -60,7 +67,7 @@ define validate_source_file with source, path:
         if raw contains "\"" or raw contains "#" or raw contains "note:":
             set scan to source_scan_line with raw
             if key "open_quote" of scan equals true:
-                source_fail with path, number, raw, "unterminated string"
+                give back source_issue with number, raw, "unterminated string"
             set body to key "body" of scan
         set parsed to tokenize_line with body
         set words to key "words" of parsed
@@ -69,50 +76,59 @@ define validate_source_file with source, path:
         set indent to key "indent" of parsed
         if pending greater_than 0:
             if indent less_than= pending_indent:
-                source_fail with path, pending, pending_raw, "expected an indented block after this line"
+                give back source_issue with pending, pending_raw, "expected an indented block after this line"
             set pending to 0
         set head to item 1 of words
         if head equals "use":
             if indent not_equals 0:
-                source_fail with path, number, raw, "imports must be at the top level"
+                give back source_issue with number, raw, "imports must be at the top level"
             if length of words not_equals 2:
-                source_fail with path, number, raw, "expected a quoted module path after use"
+                give back source_issue with number, raw, "expected a quoted module path after use"
             set spec_token to item 2 of words
             set quoted to is_quoted with spec_token
             if quoted equals false:
-                source_fail with path, number, raw, "expected a quoted module path after use"
+                give back source_issue with number, raw, "expected a quoted module path after use"
             set spec to unquote with spec_token
             if spec equals "":
-                source_fail with path, number, raw, "module path cannot be empty"
+                give back source_issue with number, raw, "module path cannot be empty"
         if head equals "set":
             set assignment_to to find_to with words
             if assignment_to less_than 3:
-                source_fail with path, number, raw, "expected a target and to in assignment"
+                give back source_issue with number, raw, "expected a target and to in assignment"
             if assignment_to greater_than= length of words:
-                source_fail with path, number, raw, "expected a value after to in assignment"
+                give back source_issue with number, raw, "expected a value after to in assignment"
         if head equals "fail":
             if length of words less_than 3:
-                source_fail with path, number, raw, "expected fail with MESSAGE"
+                give back source_issue with number, raw, "expected fail with MESSAGE"
             set connector to item 2 of words
             if connector not_equals "with":
-                source_fail with path, number, raw, "expected fail with MESSAGE"
+                give back source_issue with number, raw, "expected fail with MESSAGE"
         if head equals "say":
             if length of words less_than 2:
-                source_fail with path, number, raw, "expected a value after say"
+                give back source_issue with number, raw, "expected a value after say"
         if head equals "if" or head equals "otherwise" or head equals "define" or head equals "while" or head equals "repeat" or head equals "for" or head equals "try" or head equals "when" or head equals "every" or head equals "after":
             set trimmed_body to trim of body
             set chars to split trimmed_body by ""
             set tail to last item of chars
             if tail not_equals ":":
-                source_fail with path, number, raw, "expected a colon at the end of the block header"
+                give back source_issue with number, raw, "expected a colon at the end of the block header"
             if head equals "try" and length of words not_equals 1:
-                source_fail with path, number, raw, "expected try:"
+                give back source_issue with number, raw, "expected try:"
             if head not_equals "otherwise" and head not_equals "try":
                 if length of words less_than 2:
-                    source_fail with path, number, raw, "incomplete block header"
+                    give back source_issue with number, raw, "incomplete block header"
             set pending to number
             set pending_indent to indent
             set pending_raw to raw
     if pending greater_than 0:
-        source_fail with path, pending, pending_raw, "expected an indented block after this line"
+        give back source_issue with pending, pending_raw, "expected an indented block after this line"
+    give back null
+
+define validate_source_file with source, path:
+    set issue to scan_source_issue with source
+    if issue not_equals null:
+        set number to key "line" of issue
+        set raw to key "text" of issue
+        set reason to key "reason" of issue
+        source_fail with path, number, raw, reason
     give back 0

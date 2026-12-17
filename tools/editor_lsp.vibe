@@ -42,10 +42,44 @@ define lsp_edits with source:
     add edit to edits
     give back edits
 
+define lsp_publish with uri, version, source:
+    set issues to empty list
+    if source not_equals null:
+        set issue to scan_source_issue with source
+        if issue not_equals null:
+            set number to key "line" of issue
+            set raw to key "text" of issue
+            set raw_units to __azra_win_editor with 7, raw
+            set start_pos to empty map
+            set end_pos to empty map
+            set key "line" of start_pos to number - 1
+            set key "character" of start_pos to 0
+            set key "line" of end_pos to number - 1
+            set key "character" of end_pos to raw_units
+            set span to empty map
+            set key "start" of span to start_pos
+            set key "end" of span to end_pos
+            set diagnostic to empty map
+            set key "range" of diagnostic to span
+            set key "severity" of diagnostic to 1
+            set key "source" of diagnostic to "Azravibe"
+            set key "message" of diagnostic to key "reason" of issue
+            add diagnostic to issues
+    set params to empty map
+    set key "uri" of params to uri
+    if version not_equals null:
+        set key "version" of params to version
+    set key "diagnostics" of params to issues
+    set reply to empty map
+    set key "method" of reply to "textDocument/publishDiagnostics"
+    set key "params" of reply to params
+    lsp_send with reply
+
 define cli_lsp with argv:
     if length of argv not_equals 1:
         error "usage: azra lsp"
     set originals to empty map
+    set versions to empty map
     set started to false
     set stopped to false
     while 1 equals 1:
@@ -96,14 +130,27 @@ define cli_lsp with argv:
                     lsp_error with id, -32602, "Missing document URI"
                 skip next
             if method equals "textDocument/didOpen":
-                set key uri of originals to key "text" of document
+                set source to key "text" of document
+                set version to key "version" of document
+                set key uri of originals to source
+                set key uri of versions to version
+                lsp_publish with uri, version, source
             if method equals "textDocument/didChange":
                 set changes to key "contentChanges" of params
                 if length of changes greater_than 0:
                     set change to last item of changes
-                    set key uri of originals to key "text" of change
+                    set version to key "version" of document
+                    set old_version to key uri of versions
+                    if old_version not_equals null and version not_equals null and version less_than= old_version:
+                        skip next
+                    set source to key "text" of change
+                    set key uri of originals to source
+                    set key uri of versions to version
+                    lsp_publish with uri, version, source
             if method equals "textDocument/didClose":
                 remove key uri from originals
+                remove key uri from versions
+                lsp_publish with uri, null, null
             if method equals "textDocument/formatting" and id not_equals null:
                 set original to key uri of originals
                 if original equals null:
