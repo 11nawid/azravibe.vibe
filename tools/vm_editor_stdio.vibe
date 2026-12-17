@@ -1,0 +1,107 @@
+note: Windows stdio transport for the language server. Framing counts UTF-8 bytes.
+define lsp_read_size with handle, header, got_box:
+    set used to 0
+    set matched to 0
+    while used less_than 4096:
+        set ignored to host_poke with got_box, 0
+        set ok to ReadFile with handle, header + used, 1, got_box, 0
+        if ok equals 0:
+            give back 0
+        set got to host_peek with got_box
+        if got not_equals 1:
+            give back 0
+        set ch to host_byte with header + used
+        if ch equals 0:
+            give back 0
+        add 1 to used
+        if ch equals 13:
+            if matched equals 2:
+                set matched to 3
+            otherwise:
+                set matched to 1
+            skip next
+        if ch equals 10:
+            if matched equals 3:
+                set matched to 4
+                stop loop
+            if matched equals 1:
+                set matched to 2
+                skip next
+        set matched to 0
+    if matched not_equals 4:
+        give back 0
+    set ignored to host_poke_byte with header + used, 0
+    set body_size to 0
+    set start to 0
+    while start less_than used - 2:
+        set end_pos to start
+        while end_pos less_than used:
+            set ch to host_byte with header + end_pos
+            if ch equals 13:
+                stop loop
+            add 1 to end_pos
+        set raw to header + start
+        set size to end_pos - start
+        if size less_than 15:
+            set start to end_pos + 2
+            skip next
+        set pref to host_str_slice with raw, 1, 15
+        set name_match to host_str_eq with pref, "Content-Length:"
+        set ignored to host_free with pref, 16
+        if name_match equals 0:
+            if body_size not_equals 0:
+                give back 0
+            set pos to 15
+            while pos less_than size:
+                set ch to host_byte with raw + pos
+                if ch not_equals 32:
+                    stop loop
+                add 1 to pos
+            while pos less_than size:
+                set ch to host_byte with raw + pos
+                if ch less_than 48:
+                    give back 0
+                if ch greater_than 57:
+                    give back 0
+                set body_size to body_size * 10 + ch - 48
+                if body_size greater_than 2097152:
+                    give back 0
+                add 1 to pos
+            if body_size equals 0:
+                give back 0
+        set start to end_pos + 2
+    give back body_size
+
+define editor_read_frame:
+    set input_handle to GetStdHandle with -10
+    set header to host_new with 4097
+    set count_box to host_new with 8
+    set size to lsp_read_size with input_handle, header, count_box
+    set ignored to host_free with header, 4097
+    if size equals 0:
+        give back vm_null with
+    set body to host_new with size + 1
+    set used to 0
+    while used less_than size:
+        set ignored to host_poke with count_box, 0
+        set ok to ReadFile with input_handle, body + used, size - used, count_box, 0
+        if ok equals 0:
+            give back vm_null with
+        set got to host_peek with count_box
+        if got equals 0:
+            give back vm_null with
+        set used to used + got
+    set ignored to host_poke_byte with body + size, 0
+    set text_bytes to host_strlen2 with body
+    if text_bytes not_equals size:
+        give back vm_null with
+    give back vm_str with body
+
+define editor_write_frame with payload:
+    set size to host_strlen2 with payload
+    set count_text to host_num_to_str with size
+    set header to host_str_concat with "Content-Length: ", count_text
+    set header to host_str_concat with header, "\r\n\r\n"
+    set ignored to host_repl_prompt with header
+    set ignored to host_repl_prompt with payload
+    give back vm_null with

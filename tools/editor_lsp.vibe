@@ -1,0 +1,117 @@
+note: Native stdio language server. Advertise only implemented capabilities.
+define lsp_send with response:
+    set key "jsonrpc" of response to "2.0"
+    set payload to to json response
+    set ignored to __azra_win_editor with 6, payload
+
+define lsp_result with id, result:
+    set response to empty map
+    set key "id" of response to id
+    set key "result" of response to result
+    lsp_send with response
+
+define lsp_error with id, code, message:
+    set response to empty map
+    set issue to empty map
+    set key "id" of response to id
+    set key "code" of issue to code
+    set key "message" of issue to message
+    set key "error" of response to issue
+    lsp_send with response
+
+define lsp_edits with source:
+    set edits to empty list
+    set formatted to format_source with source
+    if formatted equals source:
+        give back edits
+    set lines to split source by "\n"
+    set last_row to last item of lines
+    set units to __azra_win_editor with 7, last_row
+    set start_pos to empty map
+    set end_pos to empty map
+    set key "line" of start_pos to 0
+    set key "character" of start_pos to 0
+    set key "line" of end_pos to length of lines - 1
+    set key "character" of end_pos to units
+    set span to empty map
+    set key "start" of span to start_pos
+    set key "end" of span to end_pos
+    set edit to empty map
+    set key "range" of edit to span
+    set key "newText" of edit to formatted
+    add edit to edits
+    give back edits
+
+define cli_lsp with argv:
+    if length of argv not_equals 1:
+        error "usage: azra lsp"
+    set originals to empty map
+    set started to false
+    set stopped to false
+    while 1 equals 1:
+        set payload to __azra_win_editor with 5
+        if payload equals null:
+            give back 0
+        set message to parse json payload
+        if message equals null:
+            lsp_error with null, -32700, "Parse error"
+            skip next
+        set method to key "method" of message
+        set id to key "id" of message
+        set params to key "params" of message
+        if method equals "exit":
+            if stopped equals true:
+                give back 0
+            set ignored to host_exit with 1
+            give back 1
+        if method equals "initialize" and id not_equals null:
+            if started equals true:
+                lsp_error with id, -32600, "Already initialized"
+                skip next
+            set capabilities to empty map
+            set key "textDocumentSync" of capabilities to 1
+            set key "documentFormattingProvider" of capabilities to true
+            set result to empty map
+            set key "capabilities" of result to capabilities
+            set started to true
+            lsp_result with id, result
+            skip next
+        if stopped equals true:
+            if id not_equals null:
+                lsp_error with id, -32600, "Server has shut down"
+            skip next
+        if started equals false:
+            if id not_equals null:
+                lsp_error with id, -32002, "Server not initialized"
+            skip next
+        if method equals "shutdown" and id not_equals null:
+            set stopped to true
+            lsp_result with id, null
+            skip next
+        if method equals "textDocument/didOpen" or method equals "textDocument/didChange" or method equals "textDocument/didClose" or method equals "textDocument/formatting":
+            set document to key "textDocument" of params
+            set uri to key "uri" of document
+            if uri equals null:
+                if id not_equals null:
+                    lsp_error with id, -32602, "Missing document URI"
+                skip next
+            if method equals "textDocument/didOpen":
+                set key uri of originals to key "text" of document
+            if method equals "textDocument/didChange":
+                set changes to key "contentChanges" of params
+                if length of changes greater_than 0:
+                    set change to last item of changes
+                    set key uri of originals to key "text" of change
+            if method equals "textDocument/didClose":
+                remove key uri from originals
+            if method equals "textDocument/formatting" and id not_equals null:
+                set original to key uri of originals
+                if original equals null:
+                    lsp_error with id, -32602, "Document is not open"
+                otherwise:
+                    set edits to lsp_edits with original
+                    lsp_result with id, edits
+            skip next
+        if id not_equals null:
+            lsp_error with id, -32601, "Method not found"
+    give back 0

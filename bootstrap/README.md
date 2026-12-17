@@ -307,3 +307,16 @@ are not yet supported by the Windows preview.
 The Windows native preview also supports `read line` in scripts and in
 standalone apps. It reads the next line from standard input, returns an
 empty string for a blank line, and returns `null` at end of input.
+
+### Experimental native editor server
+
+The Windows self-hosted compiler exposes `azra lsp` over stdio for testing.
+It supports full-document synchronization and formatting of unsaved buffers.
+It does not yet offer language-server diagnostics, completions, hover, or
+jump to definition. The bundled VS Code extension continues to use its
+existing compiler-based diagnostics.
+
+Run the protocol smoke test with Node.js:
+```powershell
+node tools/test_native_lsp.cjs target/azra.exe
+```

@@ -134,6 +134,8 @@ jobs:
           .\tools\test_windows_editor_snapshot.ps1 -Compiler $editorCompiler
           node .\tools\test_vscode_extension.cjs $editorCompiler
           if ($LASTEXITCODE -ne 0) { throw 'VS Code smoke test failed.' }
+          node .\tools\test_native_lsp.cjs $editorCompiler
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged native language-server smoke test failed.' }
       - uses: actions/upload-artifact@v4
         with:
           name: azravibe-windows-x64-native-preview

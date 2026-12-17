@@ -36,6 +36,8 @@ Invoke-Gate 'test_native_project_init.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_local_packages.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_package_registry.ps1' @('-Compiler',$Compiler)
 Invoke-Gate 'test_native_repl.ps1' @('-Compiler',$Compiler)
+& node (Join-Path $PSScriptRoot 'test_native_lsp.cjs') $Compiler
+if ($LASTEXITCODE -ne 0) { throw 'Native language-server smoke test failed.' }
 Push-Location $repo
 try {
     $dispatch = & $Compiler run tools/test_gui_event_dispatch.vibe

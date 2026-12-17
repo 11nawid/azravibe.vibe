@@ -133,4 +133,16 @@ define vm_editor_call with n:
         set kind to editor_path_type with wide
         set ignored to gui_free_wide with wide
         give back vm_num with kind
+    if op equals 5:
+        give back editor_read_frame with
+    if op equals 6:
+        set payload to editor_arg with 1
+        give back editor_write_frame with payload
+    if op equals 7:
+        set payload to editor_arg with 1
+        set raw_size to host_strlen2 with payload
+        if raw_size equals 0:
+            give back vm_num with 0
+        set units to MultiByteToWideChar with 65001, 0, payload, raw_size, 0, 0
+        give back vm_num with units
     give back vm_null with
